@@ -94,6 +94,7 @@ Komut satırından da alabilirsin:
 | Zor, sebebi belirsiz hata | **sequential-thinking** |
 | Her kod yazma, düzeltme, refactor | **karpathy ilkeleri** |
 | Yeni özellik, çok dosyalı değişiklik, zor hata | **superpowers** |
+| Kullanıcı başka bir hesapla çalışmak istiyor ya da bir hesabın kullanım limiti doldu ve başka hesabı var | **claude-hesap** |
 | "X'in benzerini/klonunu yap", rakip uygulama incelemesi + yeniden yapım | **replica-skill** |
 | "X nasıl yapılır videosu", müşteri rehberi, adım adım anlatım, kısa dikey bilgilendirme videosu | **video-seslendirme skill'i** |
 | Kullanıcı bir video verip seslendirme/altyazı/konuşma metni istiyor | **video-seslendirme skill'i** |
@@ -330,7 +331,7 @@ Araçları bu sırayla değerlendir: repomix > github
 
 ## Kod yazma davranışı ve iş akışı
 **Tetikleyici:** Her kod yazma, düzeltme, refactor isteği.
-Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers
+Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > claude-hesap
 
 ### 1. **karpathy ilkeleri**
 - **Amaç:** Her kod değişikliğinde uygulanacak 4 ilke.
@@ -344,6 +345,13 @@ Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers
 - **Ne zaman değil:** Tek satırlık/küçük değişiklikler
 - **Nasıl:** Beyin fırtınası → plan yazma → test önce → sistematik hata ayıklama → kod inceleme
 - **Doğrula:** Planın her maddesi tamamlandı ve testler geçiyor.
+
+### 3. **claude-hesap**
+- **Amaç:** Birden fazla Claude hesabı arasında geçiş (her hesabın ayrı girişi ve limiti, ortak araçlar ve konuşma geçmişi).
+- **Ne zaman:** Kullanıcı başka bir hesapla çalışmak istiyor ya da bir hesabın kullanım limiti doldu ve başka hesabı var
+- **Ne zaman değil:** Tek hesap varken; limit dolduğunda başka hesap yoksa limit-devam bekler
+- **Nasıl:** Kullanıcıya yeni terminalde `claude-hesap <ad>` (ya da ClaudeAc.bat ile hesap seçmesini) söyle; aynı klasörde `/resume` ile bu konuşmaya devam edilir (konuşma geçmişi ortak); Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır
+- **Doğrula:** Durum satırının başında [hesap-adı] görünmeli; /status ile giriş yapılan hesabı kontrol et.
 
 ## Var olan bir uygulamaya benzer ürün yapmak
 **Tetikleyici:** "şu uygulamanın benzerini/klonunu yap", "X gibi bir uygulama", rakip analizi + yeniden yapım.

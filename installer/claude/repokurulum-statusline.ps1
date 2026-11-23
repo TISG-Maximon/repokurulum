@@ -9,10 +9,13 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 $ham = [Console]::In.ReadToEnd()
 try { $j = $ham | ConvertFrom-Json } catch { Write-Output 'Claude'; exit 0 }
 
+$Hesap = 'ana'; $HesapEk = ''
+if ($env:CLAUDE_CONFIG_DIR) { $Hesap = Split-Path $env:CLAUDE_CONFIG_DIR -Leaf; $HesapEk = '-' + $Hesap }
+
 # Limit bilgisini kaydet: limit dolunca "devam" hook'u sifirlanma zamanini buradan okur
 if ($j.rate_limits) {
     try {
-        $limitDosyasi = Join-Path $env:LOCALAPPDATA 'RepoKurulum\limit-durum.json'
+        $limitDosyasi = Join-Path $env:LOCALAPPDATA ('RepoKurulum\limit-durum' + $HesapEk + '.json')
         New-Item -ItemType Directory -Force -Path (Split-Path $limitDosyasi) | Out-Null
         [IO.File]::WriteAllText($limitDosyasi, ($j.rate_limits | ConvertTo-Json -Depth 4 -Compress), (New-Object System.Text.UTF8Encoding($false)))
     } catch { }
@@ -96,6 +99,7 @@ if ($j.transcript_path -and (Test-Path -LiteralPath $j.transcript_path)) {
 }
 
 $s1 = "${RenkKalin}${RenkCamgobegi}$model${RenkSifir}"
+if ($env:CLAUDE_CONFIG_DIR) { $s1 = "${RenkKalin}[$Hesap]${RenkSifir} " + $s1 }
 if ($efor) { $s1 += " ${RenkGri}efor:${RenkSifir}$efor" }
 $s1 += "  ${RenkGri}|${RenkSifir}  ${RenkKalin}$proje${RenkSifir}"
 if ($dal) { $s1 += " ${RenkGri}($dal)${RenkSifir}" }

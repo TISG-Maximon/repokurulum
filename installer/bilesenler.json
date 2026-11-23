@@ -1,5 +1,5 @@
 {
-  "surum": "1.14.0",
+  "surum": "1.15.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -2198,6 +2198,57 @@
         ]
       ],
       "kurulum_notu": "Limit devam: limit dolunca Claude acik kaldigi surece sifirlanmayi bekler ve kendiliginden devam eder. Claude penceresini kapatma. Log: %LOCALAPPDATA%\\RepoKurulum\\logs\\limit-devam.log"
+    },
+    {
+      "id": "claude-hesaplar",
+      "ad": "Birden fazla Claude hesabi (claude-hesap <ad>)",
+      "kategori": "6. Claude ayarlari",
+      "lisans": "-",
+      "repo": "",
+      "aciklama": "Isimli hesap profilleri: 'claude-hesap is' o hesabin terminalini acar; ClaudeAc.bat hesap sorar. Skill, ajan, eklenti, MCP, ayar ve konusma gecmisi ortak; giris ve limit takibi hesaba ozel",
+      "varsayilan": true,
+      "gerekir": [
+        "claude"
+      ],
+      "kontrol": {
+        "dosya": [
+          "%USERPROFILE%\\.local\\bin\\claude-hesap.cmd"
+        ]
+      },
+      "kur": [
+        [
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-hesap.ps1",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-hesap.ps1"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/claude-hesap.cmd",
+            "hedef": "%USERPROFILE%\\.local\\bin\\claude-hesap.cmd"
+          }
+        ]
+      ],
+      "kurulum_notu": "Hesaplar: 'claude-hesap <ad>' (ornek: claude-hesap is). Yeni adla ilk acilista tarayicida o hesapla giris yap. 'ana' = mevcut varsayilan hesap. Profiller: %USERPROFILE%\\.claude-hesaplar",
+      "kurallar": [
+        {
+          "ihtiyac": "is-akisi",
+          "oncelik": 3,
+          "arac": "claude-hesap",
+          "metin": "Birden fazla Claude hesabı arasında geçiş (her hesabın ayrı girişi ve limiti, ortak araçlar ve konuşma geçmişi).",
+          "ne_zaman": [
+            "Kullanıcı başka bir hesapla çalışmak istiyor ya da bir hesabın kullanım limiti doldu ve başka hesabı var"
+          ],
+          "ne_zaman_degil": [
+            "Tek hesap varken; limit dolduğunda başka hesap yoksa limit-devam bekler"
+          ],
+          "nasil": [
+            "Kullanıcıya yeni terminalde `claude-hesap <ad>` (ya da ClaudeAc.bat ile hesap seçmesini) söyle; aynı klasörde `/resume` ile bu konuşmaya devam edilir (konuşma geçmişi ortak)",
+            "Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır"
+          ],
+          "dogrula": "Durum satırının başında [hesap-adı] görünmeli; /status ile giriş yapılan hesabı kontrol et."
+        }
+      ]
     },
     {
       "id": "glm-ajanlar",

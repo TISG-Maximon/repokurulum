@@ -5,7 +5,7 @@ REM
 REM  Kullanim:
 REM    - Cift tikla: klasor ve konusma secimi sorulur
 REM    - Bir klasoru bu dosyanin UZERINE SURUKLE-BIRAK: o klasorde acar
-REM    - Komut satiri: ClaudeAc.bat "C:\projem" [yeni|devam|sec]
+REM    - Komut satiri: ClaudeAc.bat "C:\projem" [yeni|devam|sec] [hesap]
 REM
 REM  Masaustune kopyalayabilirsin; her yerden calisir.
 REM  Son kullanilan klasor hatirlanir (%LOCALAPPDATA%\RepoKurulum\son-klasor.txt).
@@ -27,6 +27,28 @@ if errorlevel 1 (
 
 set "KLASOR=%~1"
 set "MOD=%~2"
+set "HESAP=%~3"
+set "SONH=%AYAR%\son-hesap.txt"
+set "HBETIK=%USERPROFILE%\.claude\repokurulum-hesap.ps1"
+if defined HESAP goto :hesap_hazirla
+if not exist "%HBETIK%" goto :hesap_bitti
+set "ONCEKIH=ana"
+if exist "%SONH%" set /p ONCEKIH=<"%SONH%"
+echo.
+echo  Hangi Claude hesabi?  Kayitli hesaplar:
+for /f "usebackq delims=" %%H in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%HBETIK%" -Liste`) do echo    - %%H
+echo.
+set /p HESAP= Hesap adi [Enter = %ONCEKIH%, yeni ad = yeni hesap]: 
+if not defined HESAP set "HESAP=%ONCEKIH%"
+
+:hesap_hazirla
+if not exist "%HBETIK%" goto :hesap_bitti
+>"%SONH%" echo %HESAP%
+set "PROFIL="
+for /f "usebackq delims=" %%P in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%HBETIK%" -Ad "%HESAP%"`) do set "PROFIL=%%P"
+if defined PROFIL (set "CLAUDE_CONFIG_DIR=%PROFIL%") else (set "CLAUDE_CONFIG_DIR=")
+
+:hesap_bitti
 if defined KLASOR goto :klasor_kontrol
 
 REM ---------------------------------------------------------------- Klasor secimi
@@ -77,8 +99,9 @@ set "BAYRAK="
 if /i "%MOD%"=="devam" set "BAYRAK=--continue"
 if /i "%MOD%"=="sec"   set "BAYRAK=--resume"
 cd /d "%KLASOR%"
-title Claude Code - %KLASOR%
+title Claude Code - %HESAP% - %KLASOR%
 echo.
+echo  Hesap  : %HESAP%
 echo  Klasor : %KLASOR%
 echo  Komut  : claude %BAYRAK%
 echo  (Cikmak icin Claude icinde /exit yaz veya Ctrl+C'ye iki kez bas)
@@ -86,7 +109,7 @@ echo  Ilk kez acilan klasorde "Quick safety check" sorusu gelir: kendi klasoruns
 echo  Claude'a ilk girisinde tarayici acilir, hesabinla giris yap. Sonra /mcp ile sunuculari kontrol edebilirsin.
 echo.
 if "%CLAUDEAC_KURU%"=="1" (
-  echo KURU CALISMA: claude %BAYRAK%
+  echo KURU CALISMA: claude %BAYRAK% HESAP=%HESAP% CLAUDE_CONFIG_DIR=%CLAUDE_CONFIG_DIR%
   endlocal & exit /b 0
 )
 REM Acmadan once Claude Code'u guncelle (yeni surum varsa indirilir; yoksa birkac saniye surer)

@@ -41,7 +41,8 @@ try {
     $kaynak = ''
 
     # 1) Durum satirinin kaydettigi limit bilgisi (dolu olan pencerenin sifirlanma zamani)
-    $limitDosyasi = Join-Path $Kok 'limit-durum.json'
+    $HesapEk = ''; if ($env:CLAUDE_CONFIG_DIR) { $HesapEk = '-' + (Split-Path $env:CLAUDE_CONFIG_DIR -Leaf) }
+    $limitDosyasi = Join-Path $Kok ('limit-durum' + $HesapEk + '.json')
     if (Test-Path -LiteralPath $limitDosyasi) {
         try {
             $l = [IO.File]::ReadAllText($limitDosyasi) | ConvertFrom-Json

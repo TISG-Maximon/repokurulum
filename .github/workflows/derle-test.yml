@@ -371,16 +371,40 @@ jobs:
           if ($hepsi -notmatch '\*\*tavily\*\*') { $hata += '-TumKurallar tavily icermiyor' }
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
+      - name: Birden fazla Claude hesabi (profil, ortak klasorler, MCP kopyasi)
+        shell: powershell
+        run: |
+          .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "claude-hesaplar"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $hata = @()
+          $b = "$env:USERPROFILE\.claude\repokurulum-hesap.ps1"
+          $p = & powershell -NoProfile -ExecutionPolicy Bypass -File $b -Ad 'Is Hesabi'
+          Write-Host "profil: $p"
+          if ($p -notlike '*\.claude-hesaplar\is-hesabi') { $hata += "profil yolu yanlis: $p" }
+          foreach ($k in 'skills','agents','plugins','projects') { $it = Get-Item "$p\$k" -Force -ErrorAction SilentlyContinue; if (-not $it -or -not ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $hata += "ortak klasor yok: $k" } }
+          if ((Test-Path "$env:USERPROFILE\.claude\settings.json") -and -not (Test-Path "$p\settings.json")) { $hata += 'settings.json kopyalanmadi' }
+          $anaJ = Get-Content "$env:USERPROFILE\.claude.json" -Raw | ConvertFrom-Json
+          if ($anaJ.mcpServers) { $pj = Get-Content "$p\.claude.json" -Raw | ConvertFrom-Json; if (@($pj.mcpServers.PSObject.Properties).Count -ne @($anaJ.mcpServers.PSObject.Properties).Count) { $hata += 'MCP sunuculari kopyalanmadi' } }
+          $l = & powershell -NoProfile -ExecutionPolicy Bypass -File $b -Liste
+          if (@($l) -notcontains 'is-hesabi' -or @($l) -notcontains 'ana') { $hata += "liste yanlis: $l" }
+          $tekrar = & powershell -NoProfile -ExecutionPolicy Bypass -File $b -Ad 'is-hesabi'
+          if ($tekrar -ne $p) { $hata += 'ikinci hazirlama farkli' }
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+
       - name: ClaudeAc.bat (kuru calisma)
         shell: cmd
         run: |
           set CLAUDEAC_KURU=1
           set CLAUDEAC_GUNCELLEME=0
-          call ClaudeAc.bat "%CD%" devam > ca.txt 2>&1
+          call ClaudeAc.bat "%CD%" devam ana > ca.txt 2>&1
           type ca.txt
           findstr /c:"KURU CALISMA: claude --continue" ca.txt || exit /b 1
+          call ClaudeAc.bat "%CD%" yeni is-hesabi > ca3.txt 2>&1
+          type ca3.txt
+          findstr /c:".claude-hesaplar\is-hesabi" ca3.txt || exit /b 1
           findstr /c:"%CD%" "%LOCALAPPDATA%\RepoKurulum\son-klasor.txt" || exit /b 1
-          call ClaudeAc.bat "C:\yok\boyle\klasor" yeni > ca2.txt 2>&1
+          call ClaudeAc.bat "C:\yok\boyle\klasor" yeni ana > ca2.txt 2>&1
           if not errorlevel 1 (echo Olmayan klasorde hata vermedi & exit /b 1)
           type ca2.txt
           exit /b 0
