@@ -1,5 +1,5 @@
 {
-  "surum": "1.15.0",
+  "surum": "1.16.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -1271,6 +1271,83 @@
         ],
         "icerir_regex": "\"status\"\\s*:\\s*\"ok\""
       }
+    },
+    {
+      "id": "notebooklm-tazele",
+      "ad": "NotebookLM oturumunu canli tut (otomatik yenileme)",
+      "kategori": "2. Tarayici ve arastirma",
+      "lisans": "-",
+      "repo": "",
+      "aciklama": "Google oturum cerezleri suresi dolup NotebookLM baglantisi kopmasin diye 2 saatte bir arka planda yeniler; tamamen duserse kayitli tarayici profiliyle kendiliginden yeniden giris yapar",
+      "varsayilan": true,
+      "gerekir": [
+        "notebooklm"
+      ],
+      "kontrol": {
+        "dosya": [
+          "%USERPROFILE%\\.claude\\repokurulum-notebooklm-tazele.vbs"
+        ]
+      },
+      "kur": [
+        [
+          {
+            "tur": "ortam",
+            "ad": "NOTEBOOKLM_HEADLESS_REAUTH",
+            "deger": "1"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-notebooklm-tazele.vbs",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-notebooklm-tazele.vbs"
+          },
+          {
+            "tur": "calistir",
+            "dosya": "schtasks",
+            "argumanlar": [
+              "/Create",
+              "/F",
+              "/SC",
+              "HOURLY",
+              "/MO",
+              "2",
+              "/TN",
+              "RepoKurulum NotebookLM tazele",
+              "/TR",
+              "wscript.exe \"%USERPROFILE%\\.claude\\repokurulum-notebooklm-tazele.vbs\""
+            ]
+          }
+        ]
+      ],
+      "sonra": [
+        {
+          "tur": "calistir",
+          "dosya": "wscript.exe",
+          "argumanlar": [
+            "%USERPROFILE%\\.claude\\repokurulum-notebooklm-tazele.vbs"
+          ],
+          "zaman_asimi": 300
+        }
+      ],
+      "kurulum_notu": "NotebookLM oturumu 2 saatte bir yenilenir (Gorev Zamanlayici: 'RepoKurulum NotebookLM tazele'). Log: %LOCALAPPDATA%\\RepoKurulum\\logs\\notebooklm-tazele.log. Yine de koparsa: notebooklm login",
+      "kurallar": [
+        {
+          "ihtiyac": "kaynak",
+          "oncelik": 9,
+          "arac": "notebooklm auth refresh",
+          "metin": "NotebookLM oturumu düştüğünde kurtarma.",
+          "ne_zaman": [
+            "notebooklm komutu AUTH_REQUIRED / oturum hatası verdi"
+          ],
+          "ne_zaman_degil": [
+            "Hata oturumla ilgili değilse (kota, ağ)"
+          ],
+          "nasil": [
+            "Önce `notebooklm auth refresh --allow-headless` çalıştır, sonra komutu bir kez tekrarla",
+            "Yine olmazsa kullanıcıdan `notebooklm login` istemesini söyle (tarayıcıda Google girişi)"
+          ],
+          "dogrula": "`notebooklm auth check --json` çıktısında status ok olmalı."
+        }
+      ]
     },
     {
       "id": "video-shotcraft",

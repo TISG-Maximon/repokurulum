@@ -37,7 +37,7 @@ function Format-Arg([string]$a) {
     return '"' + ($a -replace '(\\*)"', '$1$1\"') + '"'
 }
 
-function Invoke-Nlm([string[]]$Argumanlar, [string]$Girdi = $null, [int]$ZamanAsimi = 300) {
+function Invoke-NlmTek([string[]]$Argumanlar, [string]$Girdi = $null, [int]$ZamanAsimi = 300) {
     $exe = (Get-Command notebooklm -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     if (-not $exe) { $exe = Join-Path $env:USERPROFILE '.local\bin\notebooklm.exe' }
     if (-not (Test-Path -LiteralPath $exe)) { throw 'notebooklm bulunamadi (kurulum: RepoKurulum > NotebookLM)' }
@@ -54,6 +54,7 @@ function Invoke-Nlm([string[]]$Argumanlar, [string]$Girdi = $null, [int]$ZamanAs
     $psi.EnvironmentVariables['PYTHONUTF8'] = '1'
     $psi.EnvironmentVariables['PYTHONIOENCODING'] = 'utf-8'
     $psi.EnvironmentVariables['NO_COLOR'] = '1'
+    $psi.EnvironmentVariables['NOTEBOOKLM_HEADLESS_REAUTH'] = '1'
     $p = [System.Diagnostics.Process]::Start($psi)
     if ($Girdi) {
         $b = $Utf8.GetBytes($Girdi)
@@ -64,6 +65,17 @@ function Invoke-Nlm([string[]]$Argumanlar, [string]$Girdi = $null, [int]$ZamanAs
     if (-not $p.WaitForExit($ZamanAsimi * 1000)) { try { $p.Kill() } catch { }; throw "notebooklm zaman asimi: $($Argumanlar -join ' ')" }
     $p.WaitForExit()
     return @{ Kod = $p.ExitCode; Cikti = $o.Result; Hata = $e.Result }
+}
+
+function Invoke-Nlm([string[]]$Argumanlar, [string]$Girdi = $null, [int]$ZamanAsimi = 300) {
+    $r = Invoke-NlmTek $Argumanlar $Girdi $ZamanAsimi
+    if ($r.Kod -ne 0 -and (($r.Cikti + ' ' + $r.Hata) -match '(?i)AUTH_REQUIRED|auth|login|expired|unauthori|302|401|403')) {
+        Log 'Oturum dusmus gorunuyor; notebooklm auth refresh deneniyor'
+        $t = Invoke-NlmTek @('auth', 'refresh', '--quiet', '--allow-headless') $null 240
+        Log ("auth refresh cikis kodu: " + $t.Kod)
+        if ($t.Kod -eq 0) { $r = Invoke-NlmTek $Argumanlar $Girdi $ZamanAsimi }
+    }
+    return $r
 }
 
 function Read-Durum {

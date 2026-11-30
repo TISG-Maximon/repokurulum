@@ -85,6 +85,7 @@ Komut satırından da alabilirsin:
 | 5+ belge/URL/video birlikte analiz edilecek | **notebooklm** |
 | Kaynaklı (alıntılı) cevap gerekiyor | **notebooklm** |
 | Podcast, video özet, slayt, quiz, flashcard, zihin haritası istendi | **notebooklm** |
+| notebooklm komutu AUTH_REQUIRED / oturum hatası verdi | **notebooklm auth refresh** |
 | `graphify-out/graph.json` varsa: mimari, bağlantı, etki analizi soruları ve büyük değişiklik öncesi keşif (Grep/Glob'dan ÖNCE) | **graphify** |
 | Proje büyük (yüzlerce dosya) ve grafik yoksa: kullanıcıya bir kez `/graphify .` öner | **graphify** |
 | Bir repo baştan anlaşılacak, değerlendirilecek veya özelliği incelenecek | **repomix** |
@@ -267,6 +268,7 @@ Araçları bu sırayla değerlendir: firecrawl > duckduckgo (içerik çekme)
 
 ## Çok sayıda kaynağı analiz etmek
 **Tetikleyici:** 5+ belge/URL/YouTube videosu birlikte analiz edilecek; kaynaklı (alıntılı) karşılaştırma; bu kaynaklardan podcast, slayt, quiz, zihin haritası, çalışma notu istendi.
+Araçları bu sırayla değerlendir: notebooklm > notebooklm auth refresh
 
 ### 1. **notebooklm**
 - **Amaç:** Çok kaynaklı analizi Google NotebookLM'e yaptırmak; podcast/slayt/quiz üretmek.
@@ -274,6 +276,13 @@ Araçları bu sırayla değerlendir: firecrawl > duckduckgo (içerik çekme)
 - **Ne zaman değil:** Tek belge (markitdown); Gizli/kişisel veri içeren belgeler (Google'a yüklenir) - önce kullanıcıya sor
 - **Nasıl:** Konuya özel bir notebook oluştur, kaynakları ekle, sorularını sor; ağır okumayı NotebookLM yapsın; Üretilen dosyaları indirip yerel klasöre kaydet
 - **Doğrula:** Cevaplardaki alıntıların kaynakta gerçekten olduğunu kontrol et.
+
+### 2. **notebooklm auth refresh**
+- **Amaç:** NotebookLM oturumu düştüğünde kurtarma.
+- **Ne zaman:** notebooklm komutu AUTH_REQUIRED / oturum hatası verdi
+- **Ne zaman değil:** Hata oturumla ilgili değilse (kota, ağ)
+- **Nasıl:** Önce `notebooklm auth refresh --allow-headless` çalıştır, sonra komutu bir kez tekrarla; Yine olmazsa kullanıcıdan `notebooklm login` istemesini söyle (tarayıcıda Google girişi)
+- **Doğrula:** `notebooklm auth check --json` çıktısında status ok olmalı.
 
 > Not: Tek bir belge için markitdown yeterli.
 

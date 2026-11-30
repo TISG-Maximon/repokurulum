@@ -371,6 +371,22 @@ jobs:
           if ($hepsi -notmatch '\*\*tavily\*\*') { $hata += '-TumKurallar tavily icermiyor' }
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
+      - name: NotebookLM oturumunu canli tut (zamanlanmis gorev)
+        shell: powershell
+        run: |
+          .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "notebooklm-tazele"
+          $kod = $LASTEXITCODE
+          $log = Get-ChildItem "$env:LOCALAPPDATA\RepoKurulum\logs\kurulum_*.log" | Sort-Object LastWriteTime | Select-Object -Last 1
+          if (Select-String -Path $log.FullName -Pattern '\[HATA\]') { Get-Content $log.FullName -Tail 30 | Write-Host; exit 1 }
+          if ($kod -ne 0) { exit $kod }
+          schtasks /Query /TN "RepoKurulum NotebookLM tazele" /V /FO LIST | Select-String 'Task To Run|Calistirilacak|Repeat|Yinele' | Write-Host
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::zamanlanmis gorev yok'; exit 1 }
+          if ([Environment]::GetEnvironmentVariable('NOTEBOOKLM_HEADLESS_REAUTH','User') -ne '1') { Write-Host '::error::NOTEBOOKLM_HEADLESS_REAUTH ayarlanmadi'; exit 1 }
+          $tl = "$env:LOCALAPPDATA\RepoKurulum\logs\notebooklm-tazele.log"
+          if (-not (Test-Path $tl)) { Write-Host '::error::tazeleme betigi calismadi (log yok)'; exit 1 }
+          Get-Content $tl | Write-Host
+          exit 0
+
       - name: Birden fazla Claude hesabi (profil, ortak klasorler, MCP kopyasi)
         shell: powershell
         run: |
