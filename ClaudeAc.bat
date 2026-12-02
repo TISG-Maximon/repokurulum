@@ -23,22 +23,7 @@ where claude >nul 2>&1
 if errorlevel 1 (
   echo [HATA] Claude Code bulunamadi.
   echo        Once kurulumu calistir: RepoKurulum.bat
-  goto :listele
-if not exist "%~1\" goto :eof
-set /a N+=1
-if %N% GTR 9 (set /a N=9 & goto :eof)
-set "K%N%=%~1"
-echo    [%N%] %~1
-goto :eof
-
-:gecmise_ekle
-if /i "%~1"=="%KLASOR%" goto :eof
-set /a N+=1
-if %N% GEQ 9 goto :eof
->>"%GECMIS%.tmp" echo %~1
-goto :eof
-
-:bitir_hata
+  goto :bitir_hata
 )
 
 set "KLASOR=%~1"
@@ -160,6 +145,21 @@ echo.
 echo  Claude kapandi.
 pause
 endlocal & exit /b 0
+
+:listele
+if not exist "%~1\" goto :eof
+set /a N+=1
+if %N% GTR 9 (set /a N=9 & goto :eof)
+set "K%N%=%~1"
+echo    [%N%] %~1
+goto :eof
+
+:gecmise_ekle
+if /i "%~1"=="%KLASOR%" goto :eof
+set /a N+=1
+if %N% GEQ 9 goto :eof
+>>"%GECMIS%.tmp" echo %~1
+goto :eof
 
 :bitir_hata
 echo.
