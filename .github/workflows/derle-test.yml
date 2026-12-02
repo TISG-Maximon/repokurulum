@@ -451,6 +451,13 @@ jobs:
           call ClaudeAc.bat "%CD%" devam ana > ca.txt 2>&1
           type ca.txt
           findstr /c:"KURU CALISMA: claude --continue" ca.txt || exit /b 1
+          call ClaudeAc.bat "%USERPROFILE%" yeni ana > ca4.txt 2>&1
+          call ClaudeAc.bat "%CD%" yeni ana > ca5.txt 2>&1
+          type "%LOCALAPPDATA%\RepoKurulum\son-klasorler.txt"
+          set /p ILK=<"%LOCALAPPDATA%\RepoKurulum\son-klasorler.txt"
+          if /i not "%ILK%"=="%CD%" (echo Son klasor listesinin basinda %CD% olmali & exit /b 1)
+          findstr /x /i /c:"%USERPROFILE%" "%LOCALAPPDATA%\RepoKurulum\son-klasorler.txt" || (echo Onceki klasor listede yok & exit /b 1)
+          for /f %%C in ('find /c /v "" ^< "%LOCALAPPDATA%\RepoKurulum\son-klasorler.txt"') do if %%C GTR 9 (echo Liste 9 satirdan uzun & exit /b 1)
           call ClaudeAc.bat "%CD%" yeni is-hesabi > ca3.txt 2>&1
           type ca3.txt
           findstr /c:".claude-hesaplar\is-hesabi" ca3.txt || exit /b 1

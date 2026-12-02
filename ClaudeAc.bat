@@ -14,6 +14,7 @@ setlocal EnableExtensions
 title Claude Code
 set "AYAR=%LOCALAPPDATA%\RepoKurulum"
 set "SON=%AYAR%\son-klasor.txt"
+set "GECMIS=%AYAR%\son-klasorler.txt"
 if not exist "%AYAR%" mkdir "%AYAR%" >nul 2>&1
 
 REM Claude'un kuruldugu yerler PATH'te olmayabilir (yeni kurulumdan sonra)
@@ -22,7 +23,22 @@ where claude >nul 2>&1
 if errorlevel 1 (
   echo [HATA] Claude Code bulunamadi.
   echo        Once kurulumu calistir: RepoKurulum.bat
-  goto :bitir_hata
+  goto :listele
+if not exist "%~1\" goto :eof
+set /a N+=1
+if %N% GTR 9 (set /a N=9 & goto :eof)
+set "K%N%=%~1"
+echo    [%N%] %~1
+goto :eof
+
+:gecmise_ekle
+if /i "%~1"=="%KLASOR%" goto :eof
+set /a N+=1
+if %N% GEQ 9 goto :eof
+>>"%GECMIS%.tmp" echo %~1
+goto :eof
+
+:bitir_hata
 )
 
 set "KLASOR=%~1"
@@ -52,18 +68,31 @@ if defined PROFIL (set "CLAUDE_CONFIG_DIR=%PROFIL%") else (set "CLAUDE_CONFIG_DI
 if defined KLASOR goto :klasor_kontrol
 
 REM ---------------------------------------------------------------- Klasor secimi
-set "ONCEKI="
-if exist "%SON%" set /p ONCEKI=<"%SON%"
+set "N=0"
+if not exist "%GECMIS%" if exist "%SON%" copy /y "%SON%" "%GECMIS%" >nul
 echo.
 echo  Claude Code hangi klasorde acilsin?
 echo.
-if defined ONCEKI echo    [1] Son klasor: %ONCEKI%
-echo    [2] Klasor sec (pencere acilir)
-echo    [3] Kullanici klasorum: %USERPROFILE%
+if exist "%GECMIS%" (
+  echo  Son kullanilan klasorler:
+  for /f "usebackq delims=" %%L in ("%GECMIS%") do call :listele "%%L"
+  echo.
+)
+echo    [S] Klasor sec (pencere acilir)
+echo    [K] Kullanici klasorum: %USERPROFILE%
 echo.
-choice /c 123 /n /m " Secim [1/2/3]: "
-if errorlevel 3 (set "KLASOR=%USERPROFILE%" & goto :klasor_kontrol)
-if errorlevel 2 goto :klasor_sec
+set "SECENEK="
+for /l %%I in (1,1,%N%) do call set "SECENEK=%%SECENEK%%%%I"
+choice /c %SECENEK%SK /n /m " Secim: "
+set /a SEC=%errorlevel%
+set /a SON_S=N+1
+set /a SON_K=N+2
+if %SEC%==%SON_K% (set "KLASOR=%USERPROFILE%" & goto :klasor_kontrol)
+if %SEC%==%SON_S% goto :klasor_sec
+call set "KLASOR=%%K%SEC%%%"
+if defined KLASOR goto :klasor_kontrol
+
+:klasor_sec
 if defined ONCEKI (set "KLASOR=%ONCEKI%" & goto :klasor_kontrol)
 
 :klasor_sec
@@ -79,6 +108,10 @@ if not exist "%KLASOR%\" (
   goto :bitir_hata
 )
 >"%SON%" echo %KLASOR%
+>"%GECMIS%.tmp" echo %KLASOR%
+set "N=0"
+if exist "%GECMIS%" for /f "usebackq delims=" %%L in ("%GECMIS%") do call :gecmise_ekle "%%L"
+move /y "%GECMIS%.tmp" "%GECMIS%" >nul
 
 REM ---------------------------------------------------------------- Konusma secimi
 if /i "%MOD%"=="yeni"  goto :calistir
