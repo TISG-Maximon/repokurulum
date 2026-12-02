@@ -38,6 +38,7 @@ Komut satırından da alabilirsin:
 - **Hata durumunda:** Araç hata verirse veya bağlı değilse aynı başlıktaki bir sonraki araca geç; listede araç kalmadıysa yerleşik araçları (WebSearch, WebFetch, Read, Grep) kullan. Aynı araçla 2 başarısız denemeden sonra kullanıcıya ne denediğini ve neyin başarısız olduğunu söyle.
 - **Anahtarlı/kotalı araçlar** (exa, tavily, firecrawl, github): gereksiz tekrar ve çok geniş sorgulardan kaçın; önce sorguyu daralt.
 - **Kod yorumu yazma:** Kod yazarken veya düzenlerken açıklama/yorum satırı (`# ...`, `// ...`, `<!-- ... -->`, docstring) EKLEME; kodun ne yaptığını koda not olarak yazma, gerekiyorsa kullanıcıya sohbette anlat. İstisna yalnızca çalışma için gerekli olanlar: dosyanın çalışmasını sağlayan başlıklar (shebang, `# /// script` bağımlılık bloğu, YAML frontmatter, lisans başlığı) ve araçların aradığı işaretler (örn. `repokurulum`). Var olan yorumlara dokunma; kullanıcı istemedikçe silme.
+- **Kesinti koruması:** Uzun araştırma/kod işlerinde (3+ kaynak, 3+ dosya ya da alt ajan) proje klasöründe `.claude-is/<görev>.md` iş defteri tut (Hedef, Plan, Tamamlananlar, Bulgular+kaynak, Sıradaki) ve her adımdan sonra güncelle; alt ajana defter yolunu ver. Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; aynı web isteğini tekrarlama (yerel kayıttan gelir).
 
 ## Hızlı eşleme: koşul → araç
 İstekteki eylemi/koşulu bu tabloda bul, eşleşen aracı kullan; ayrıntı ve sınırlar için aşağıdaki ilgili bölüme bak. Birden fazla satır eşleşirse ihtiyaç başlığındaki sırayı izle.
@@ -95,6 +96,10 @@ Komut satırından da alabilirsin:
 | Zor, sebebi belirsiz hata | **sequential-thinking** |
 | Her kod yazma, düzeltme, refactor | **karpathy ilkeleri** |
 | Yeni özellik, çok dosyalı değişiklik, zor hata | **superpowers** |
+| Araştırma 3'ten fazla kaynak/arama gerektiriyor | **kesinti koruması (iş defteri + yerel kayıt)** |
+| Kod işi 3'ten fazla dosya ya da birden çok adım sürüyor | **kesinti koruması (iş defteri + yerel kayıt)** |
+| Alt ajan (Agent) başlatılıyor | **kesinti koruması (iş defteri + yerel kayıt)** |
+| Bağlantı koptuktan sonra devam ediliyor | **kesinti koruması (iş defteri + yerel kayıt)** |
 | Kullanıcı başka bir hesapla çalışmak istiyor ya da bir hesabın kullanım limiti doldu ve başka hesabı var | **claude-hesap** |
 | "X'in benzerini/klonunu yap", rakip uygulama incelemesi + yeniden yapım | **replica-skill** |
 | "X nasıl yapılır videosu", müşteri rehberi, adım adım anlatım, kısa dikey bilgilendirme videosu | **video-seslendirme skill'i** |
@@ -340,7 +345,7 @@ Araçları bu sırayla değerlendir: repomix > github
 
 ## Kod yazma davranışı ve iş akışı
 **Tetikleyici:** Her kod yazma, düzeltme, refactor isteği.
-Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > claude-hesap
+Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > kesinti koruması (iş defteri + yerel kayıt) > claude-hesap
 
 ### 1. **karpathy ilkeleri**
 - **Amaç:** Her kod değişikliğinde uygulanacak 4 ilke.
@@ -355,7 +360,14 @@ Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > claude-he
 - **Nasıl:** Beyin fırtınası → plan yazma → test önce → sistematik hata ayıklama → kod inceleme
 - **Doğrula:** Planın her maddesi tamamlandı ve testler geçiyor.
 
-### 3. **claude-hesap**
+### 3. **kesinti koruması (iş defteri + yerel kayıt)**
+- **Amaç:** Uzun araştırma ve kod işlerinde internet kesintisinde işin baştan başlamasını ve token israfını önlemek.
+- **Ne zaman:** Araştırma 3'ten fazla kaynak/arama gerektiriyor; Kod işi 3'ten fazla dosya ya da birden çok adım sürüyor; Alt ajan (Agent) başlatılıyor; Bağlantı koptuktan sonra devam ediliyor
+- **Ne zaman değil:** Birkaç araç çağrısıyla bitecek kısa iş
+- **Nasıl:** İşe başlarken proje klasöründe `.claude-is/<görev>.md` iş defteri aç: Hedef, Plan, Tamamlananlar, Bulgular (kaynaklı), Sıradaki; her adımdan sonra güncelle; Alt ajana görevi verirken defter yolunu da ver; çok kaynaklı araştırmayı `arastirmaci` ajanına ver; Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; yarım kalan ajana yeni ajan açma, SendMessage ile 'kaldığın yerden devam et' de; Aynı URL/aramayı tekrar isteme; istenirse sistem yerel kaydı verir (`ClaudeProjeler\.kayit`); kayıt eskiyse girdiye `[yenile]` ekle
+- **Doğrula:** Defterdeki 'Sıradaki' ile gerçekte yapılan aynı olmalı; aynı kaynağın iki kez çekilmediğini kayıt defterinden (`ClaudeProjeler\.kayit\defter`) kontrol et.
+
+### 4. **claude-hesap**
 - **Amaç:** Birden fazla Claude hesabı arasında geçiş (her hesabın ayrı girişi ve limiti, ortak araçlar ve konuşma geçmişi).
 - **Ne zaman:** Kullanıcı başka bir hesapla çalışmak istiyor ya da bir hesabın kullanım limiti doldu ve başka hesabı var
 - **Ne zaman değil:** Tek hesap varken; limit dolduğunda başka hesap yoksa limit-devam bekler

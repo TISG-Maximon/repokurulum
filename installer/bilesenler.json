@@ -1,5 +1,5 @@
 {
-  "surum": "1.16.0",
+  "surum": "1.17.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -10,7 +10,8 @@
     "**Yerel mi dış mı:** Yerel dosya/kod için yerleşik Read/Grep/Glob/Edit; internet, tarayıcı, dış servis ve belge dönüştürme için MCP araçları.",
     "**Hata durumunda:** Araç hata verirse veya bağlı değilse aynı başlıktaki bir sonraki araca geç; listede araç kalmadıysa yerleşik araçları (WebSearch, WebFetch, Read, Grep) kullan. Aynı araçla 2 başarısız denemeden sonra kullanıcıya ne denediğini ve neyin başarısız olduğunu söyle.",
     "**Anahtarlı/kotalı araçlar** (exa, tavily, firecrawl, github): gereksiz tekrar ve çok geniş sorgulardan kaçın; önce sorguyu daralt.",
-    "**Kod yorumu yazma:** Kod yazarken veya düzenlerken açıklama/yorum satırı (`# ...`, `// ...`, `<!-- ... -->`, docstring) EKLEME; kodun ne yaptığını koda not olarak yazma, gerekiyorsa kullanıcıya sohbette anlat. İstisna yalnızca çalışma için gerekli olanlar: dosyanın çalışmasını sağlayan başlıklar (shebang, `# /// script` bağımlılık bloğu, YAML frontmatter, lisans başlığı) ve araçların aradığı işaretler (örn. `repokurulum`). Var olan yorumlara dokunma; kullanıcı istemedikçe silme."
+    "**Kod yorumu yazma:** Kod yazarken veya düzenlerken açıklama/yorum satırı (`# ...`, `// ...`, `<!-- ... -->`, docstring) EKLEME; kodun ne yaptığını koda not olarak yazma, gerekiyorsa kullanıcıya sohbette anlat. İstisna yalnızca çalışma için gerekli olanlar: dosyanın çalışmasını sağlayan başlıklar (shebang, `# /// script` bağımlılık bloğu, YAML frontmatter, lisans başlığı) ve araçların aradığı işaretler (örn. `repokurulum`). Var olan yorumlara dokunma; kullanıcı istemedikçe silme.",
+    "**Kesinti koruması:** Uzun araştırma/kod işlerinde (3+ kaynak, 3+ dosya ya da alt ajan) proje klasöründe `.claude-is/<görev>.md` iş defteri tut (Hedef, Plan, Tamamlananlar, Bulgular+kaynak, Sıradaki) ve her adımdan sonra güncelle; alt ajana defter yolunu ver. Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; aynı web isteğini tekrarlama (yerel kayıttan gelir)."
   ],
   "etiketler": {
     "tetik": "Tetikleyici",
@@ -2324,6 +2325,103 @@
             "Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır"
           ],
           "dogrula": "Durum satırının başında [hesap-adı] görünmeli; /status ile giriş yapılan hesabı kontrol et."
+        }
+      ]
+    },
+    {
+      "id": "kesinti-korumasi",
+      "ad": "Kesinti korumasi (internet giderse bastan baslamasin)",
+      "kategori": "6. Claude ayarlari",
+      "lisans": "-",
+      "repo": "",
+      "aciklama": "Web arama/sayfa sonuclarini yerel kayda yazar ve tekrar istenirse internete cikmadan verir; ajanlar is defteri tutar; baglanti kopup gelince Claude onay sormadan kaldigi yerden devam eder. Token ve zaman tasarrufu",
+      "varsayilan": true,
+      "gerekir": [
+        "claude",
+        "model-secimi"
+      ],
+      "kontrol": {
+        "hook": {
+          "olay": "PostToolUse",
+          "icerir": "repokurulum-kayit"
+        }
+      },
+      "kur": [
+        [
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-kayit.ps1",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-kayit.ps1"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-baglanti-devam.ps1",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-baglanti-devam.ps1"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/agents/arastirmaci.md",
+            "hedef": "%USERPROFILE%\\.claude\\agents\\arastirmaci.md"
+          },
+          {
+            "tur": "hook-ekle",
+            "olay": "PreToolUse",
+            "matcher": "WebFetch|WebSearch|mcp__(tavily|exa|firecrawl|duckduckgo|context7|markitdown|repomix)__.*",
+            "isaret": "repokurulum-kayit",
+            "komut": "powershell -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%/.claude/repokurulum-kayit.ps1\" -Mod On",
+            "egik_cizgi": true,
+            "ozellikler": {
+              "timeout": 15
+            }
+          },
+          {
+            "tur": "hook-ekle",
+            "olay": "PostToolUse",
+            "matcher": "WebFetch|WebSearch|mcp__(tavily|exa|firecrawl|duckduckgo|context7|markitdown|repomix)__.*|Agent|Task",
+            "isaret": "repokurulum-kayit",
+            "komut": "powershell -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%/.claude/repokurulum-kayit.ps1\" -Mod Son",
+            "egik_cizgi": true,
+            "ozellikler": {
+              "timeout": 15
+            }
+          },
+          {
+            "tur": "hook-ekle",
+            "olay": "StopFailure",
+            "matcher": "server_error|unknown",
+            "isaret": "repokurulum-baglanti-devam",
+            "komut": "powershell -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%/.claude/repokurulum-baglanti-devam.ps1\"",
+            "egik_cizgi": true,
+            "ozellikler": {
+              "asyncRewake": true,
+              "timeout": 21600
+            }
+          }
+        ]
+      ],
+      "kurulum_notu": "Kayitlar: %USERPROFILE%\\ClaudeProjeler\\.kayit (onbellek: 7 gun; REPOKURULUM_KAYIT_GUN ile degisir). Ajan is defterleri: proje klasorunde .claude-is/. Baglanti log: %LOCALAPPDATA%\\RepoKurulum\\logs\\baglanti-devam.log",
+      "kurallar": [
+        {
+          "ihtiyac": "is-akisi",
+          "oncelik": 2,
+          "arac": "kesinti koruması (iş defteri + yerel kayıt)",
+          "metin": "Uzun araştırma ve kod işlerinde internet kesintisinde işin baştan başlamasını ve token israfını önlemek.",
+          "ne_zaman": [
+            "Araştırma 3'ten fazla kaynak/arama gerektiriyor",
+            "Kod işi 3'ten fazla dosya ya da birden çok adım sürüyor",
+            "Alt ajan (Agent) başlatılıyor",
+            "Bağlantı koptuktan sonra devam ediliyor"
+          ],
+          "ne_zaman_degil": [
+            "Birkaç araç çağrısıyla bitecek kısa iş"
+          ],
+          "nasil": [
+            "İşe başlarken proje klasöründe `.claude-is/<görev>.md` iş defteri aç: Hedef, Plan, Tamamlananlar, Bulgular (kaynaklı), Sıradaki; her adımdan sonra güncelle",
+            "Alt ajana görevi verirken defter yolunu da ver; çok kaynaklı araştırmayı `arastirmaci` ajanına ver",
+            "Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; yarım kalan ajana yeni ajan açma, SendMessage ile 'kaldığın yerden devam et' de",
+            "Aynı URL/aramayı tekrar isteme; istenirse sistem yerel kaydı verir (`ClaudeProjeler\\.kayit`); kayıt eskiyse girdiye `[yenile]` ekle"
+          ],
+          "dogrula": "Defterdeki 'Sıradaki' ile gerçekte yapılan aynı olmalı; aynı kaynağın iki kez çekilmediğini kayıt defterinden (`ClaudeProjeler\\.kayit\\defter`) kontrol et."
         }
       ]
     },

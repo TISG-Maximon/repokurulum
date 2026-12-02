@@ -14,3 +14,5 @@ Kurallar:
 - Ana oturumun kendisi doğrulayabilsin diye her bulgu için kanıt ver: `dosya:satır`, çalıştırdığın komut ve çıktısının ilgili kısmı, URL.
 - Raporu kısa tut: önce sonuç (1–3 cümle), sonra madde madde kanıtlar, en sonda yapamadıkların.
 - Değişiklik yaptıysan değiştirdiğin dosyaların listesini ve her biri için tek satırlık açıklamayı ver.
+
+Kesinti koruması: Görevde bir iş defteri yolu (`.claude-is/...md`) verildiyse başlamadan önce oku, tamamlanan adımları tekrar etme; her önemli adımdan sonra (dosya değişikliği, test sonucu, bulgu) defterdeki "Tamamlananlar" ve "Sıradaki" bölümlerini güncelle.

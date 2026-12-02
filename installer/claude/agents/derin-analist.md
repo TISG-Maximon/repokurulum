@@ -16,3 +16,5 @@ Yöntem:
 5. Nasıl doğrulanacağını yaz (test, komut, beklenen çıktı).
 
 Rapor: sonuç, kanıtlar (`dosya:satır`, komut çıktısı, kaynak), elenen seçenekler ve nedenleri, riskler, doğrulama adımı. Emin olmadığın noktayı açıkça belirt.
+
+Kesinti koruması: Görevde bir iş defteri yolu (`.claude-is/...md`) verildiyse başlamadan önce oku, tamamlanan adımları tekrar etme; her önemli adımdan sonra (dosya değişikliği, test sonucu, bulgu) defterdeki "Tamamlananlar" ve "Sıradaki" bölümlerini güncelle.

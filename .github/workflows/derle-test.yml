@@ -387,6 +387,41 @@ jobs:
           Get-Content $tl | Write-Host
           exit 0
 
+      - name: Kesinti korumasi (yerel kayit, tekrar isteği kayittan verme, baglanti gelince devam)
+        shell: powershell
+        run: |
+          .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "kesinti-korumasi"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $hata = @()
+          $md = "$env:USERPROFILE\.claude"
+          $s = Get-Content "$md\settings.json" -Raw | ConvertFrom-Json
+          foreach ($o in 'PreToolUse','PostToolUse') { if (-not (@($s.hooks.$o | ForEach-Object { $_.hooks } | ForEach-Object { $_.command }) -match 'repokurulum-kayit')) { $hata += "$o hook yok" } }
+          if (-not (@($s.hooks.StopFailure | ForEach-Object { $_.hooks } | ForEach-Object { $_.command }) -match 'repokurulum-baglanti-devam')) { $hata += 'StopFailure baglanti hook yok' }
+          if (-not (Test-Path "$md\agents\arastirmaci.md")) { $hata += 'arastirmaci ajani yok' }
+          $k = "$md\repokurulum-kayit.ps1"
+          $giris = '{"session_id":"t1","cwd":"C:\\proje\\deneme","tool_name":"WebFetch","tool_input":{"url":"https://ornek.com/sayfa","prompt":"ozetle"},"tool_response":"Sayfanin ozeti: yangin dolabi basinci 4-6 bar arasinda olmali."}'
+          $giris | powershell -NoProfile -ExecutionPolicy Bypass -File $k -Mod Son
+          $ob = @(Get-ChildItem "$env:USERPROFILE\ClaudeProjeler\.kayit\onbellek\*.md")
+          if ($ob.Count -lt 1) { $hata += 'onbellek dosyasi yazilmadi' }
+          $df = @(Get-ChildItem "$env:USERPROFILE\ClaudeProjeler\.kayit\defter\deneme\*.md")
+          if ($df.Count -lt 1) { $hata += 'kayit defteri yazilmadi' }
+          $on = '{"session_id":"t1","cwd":"C:\\proje\\deneme","tool_name":"WebFetch","tool_input":{"url":"https://ornek.com/sayfa/","prompt":"baska istem"}}'
+          $c = $on | powershell -NoProfile -ExecutionPolicy Bypass -File $k -Mod On | Out-String
+          Write-Host "On cikti: $c"
+          if ($c -notmatch '"permissionDecision":"deny"' -or $c -notmatch 'onbellek') { $hata += 'tekrar istek kayittan verilmedi' }
+          $y = '{"session_id":"t1","cwd":"C:\\proje\\deneme","tool_name":"WebFetch","tool_input":{"url":"https://ornek.com/sayfa","prompt":"[yenile] ozetle"}}'
+          $c2 = $y | powershell -NoProfile -ExecutionPolicy Bypass -File $k -Mod On | Out-String
+          if ($c2.Trim()) { $hata += '[yenile] kayit atlanmadi' }
+          $env:REPOKURULUM_BAGLANTI_TEST = '1'
+          $ErrorActionPreference = 'Continue'
+          $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$md\repokurulum-baglanti-devam.ps1" -RedirectStandardInput "$env:RUNNER_TEMP\sf.json" -RedirectStandardError "$env:RUNNER_TEMP\sf.err" -NoNewWindow -PassThru -Wait -ErrorAction SilentlyContinue 2>$null
+          if (-not $p) { '{"session_id":"t2","error":"server_error","error_details":"fetch failed"}' | Set-Content "$env:RUNNER_TEMP\sf.json" -Encoding ASCII; $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$md\repokurulum-baglanti-devam.ps1" -RedirectStandardInput "$env:RUNNER_TEMP\sf.json" -RedirectStandardError "$env:RUNNER_TEMP\sf.err" -NoNewWindow -PassThru -Wait }
+          $err = Get-Content "$env:RUNNER_TEMP\sf.err" -Raw
+          Write-Host "Baglanti cikis kodu: $($p.ExitCode) mesaj: $err"
+          if ($p.ExitCode -ne 2 -or $err -notmatch 'KALDIGIN YERDEN') { $hata += 'baglanti-devam uyandirmadi' }
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+
       - name: Birden fazla Claude hesabi (profil, ortak klasorler, MCP kopyasi)
         shell: powershell
         run: |
