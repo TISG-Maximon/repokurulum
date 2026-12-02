@@ -16,8 +16,11 @@ if (Test-Path -LiteralPath $kok) { $hesaplar += @(Get-ChildItem -LiteralPath $ko
 
 $ac = Join-Path $bin 'ClaudeAc.bat'
 $profiller = @()
-$profiller += [ordered]@{ guid = (Get-Kimlik 'claude'); name = 'Claude'; commandline = ('cmd.exe /k "' + $ac + '"'); startingDirectory = '%USERPROFILE%'; tabTitle = 'Claude'; hidden = $false }
-foreach ($h in $hesaplar) {
+$profiller += [ordered]@{ guid = (Get-Kimlik 'claude'); name = 'Claude'; commandline = ('cmd.exe /k "' + $ac + '"'); startingDirectory = '%USERPROFILE%'; tabTitle = 'Claude'; tabColor = '#D97757'; hidden = $false }
+if (Test-Path -LiteralPath (Join-Path $bin 'glm-kod.cmd')) {
+    $profiller += [ordered]@{ guid = (Get-Kimlik 'glm'); name = 'GLM'; commandline = ('cmd.exe /k "' + $ac + '" "" "" glm'); startingDirectory = '%USERPROFILE%'; tabTitle = 'GLM'; tabColor = '#2563EB'; hidden = $false }
+}
+foreach ($h in ($hesaplar | Where-Object { $_ -ne 'glm' })) {
     $profiller += [ordered]@{ guid = (Get-Kimlik ('claude-hesap-' + $h)); name = ('Claude - ' + $h); commandline = ('cmd.exe /k "' + $ac + '" "" "" ' + $h); startingDirectory = '%USERPROFILE%'; tabTitle = ('Claude - ' + $h); hidden = $false }
 }
 $fragKlasor = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\RepoKurulum'

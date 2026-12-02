@@ -23,5 +23,6 @@ set "API_TIMEOUT_MS=3000000"
 set "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"
 REM Hafiza ve limit hook'lari GLM oturumlarinda calismasin
 set "REPOKURULUM_GLM=1"
-call claude %*
+set "GLM_AYAR=%USERPROFILE%\.claude\repokurulum-glm-ayar.json"
+if exist "%GLM_AYAR%" (call claude --settings "%GLM_AYAR%" %*) else (call claude %*)
 exit /b %ERRORLEVEL%

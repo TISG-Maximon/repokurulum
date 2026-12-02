@@ -39,6 +39,7 @@ Komut satırından da alabilirsin:
 - **Anahtarlı/kotalı araçlar** (exa, tavily, firecrawl, github): gereksiz tekrar ve çok geniş sorgulardan kaçın; önce sorguyu daralt.
 - **Kod yorumu yazma:** Kod yazarken veya düzenlerken açıklama/yorum satırı (`# ...`, `// ...`, `<!-- ... -->`, docstring) EKLEME; kodun ne yaptığını koda not olarak yazma, gerekiyorsa kullanıcıya sohbette anlat. İstisna yalnızca çalışma için gerekli olanlar: dosyanın çalışmasını sağlayan başlıklar (shebang, `# /// script` bağımlılık bloğu, YAML frontmatter, lisans başlığı) ve araçların aradığı işaretler (örn. `repokurulum`). Var olan yorumlara dokunma; kullanıcı istemedikçe silme.
 - **Kesinti koruması:** Uzun araştırma/kod işlerinde (3+ kaynak, 3+ dosya ya da alt ajan) proje klasöründe `.claude-is/<görev>.md` iş defteri tut (Hedef, Plan, Tamamlananlar, Bulgular+kaynak, Sıradaki) ve her adımdan sonra güncelle; alt ajana defter yolunu ver. Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; aynı web isteğini tekrarlama (yerel kayıttan gelir).
+- **GLM oturumu:** Durum satırında `[glm]` görünüyorsa model GLM'dir: yerleşik WebSearch kapalıdır, aramada DuckDuckGo/Tavily/Exa MCP kullan; görsel/ekran görüntüsü okumada zayıf kalabilir, gerekirse kullanıcıdan metin iste.
 
 ## Hızlı eşleme: koşul → araç
 İstekteki eylemi/koşulu bu tabloda bul, eşleşen aracı kullan; ayrıntı ve sınırlar için aşağıdaki ilgili bölüme bak. Birden fazla satır eşleşirse ihtiyaç başlığındaki sırayı izle.
@@ -379,7 +380,7 @@ Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > kesinti k
 ### 5. **Claude sekmeleri**
 - **Amaç:** Birden çok Claude konuşmasını Windows Terminal sekmelerinde paralel yürütmek.
 - **Ne zaman:** Kullanıcı aynı anda birden çok konuşma/iş istiyor
-- **Nasıl:** Yeni sekme = yeni konuşma (son klasör ve hesapta); Farklı klasör: '+' yanındaki ok > 'Claude (klasör seç)'; farklı hesap: 'Claude - <hesap>'
+- **Nasıl:** Yeni sekme (Ctrl+Shift+T / +) = ClaudeAc menüsü: klasör, sonra konuşma seçimi; her sekme ayrı konuşma; Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır); GLM ile çalışmak için '+' yanındaki ok > 'GLM' (mavi sekme); aynı klasör/konuşma menüsü, GLM modeliyle
 - **Doğrula:** Sekme başlığında 'Claude - <hesap>' görünmeli.
 
 ### 6. **Windows Terminal**

@@ -1,5 +1,5 @@
 {
-  "surum": "1.18.0",
+  "surum": "1.19.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -11,7 +11,8 @@
     "**Hata durumunda:** Araç hata verirse veya bağlı değilse aynı başlıktaki bir sonraki araca geç; listede araç kalmadıysa yerleşik araçları (WebSearch, WebFetch, Read, Grep) kullan. Aynı araçla 2 başarısız denemeden sonra kullanıcıya ne denediğini ve neyin başarısız olduğunu söyle.",
     "**Anahtarlı/kotalı araçlar** (exa, tavily, firecrawl, github): gereksiz tekrar ve çok geniş sorgulardan kaçın; önce sorguyu daralt.",
     "**Kod yorumu yazma:** Kod yazarken veya düzenlerken açıklama/yorum satırı (`# ...`, `// ...`, `<!-- ... -->`, docstring) EKLEME; kodun ne yaptığını koda not olarak yazma, gerekiyorsa kullanıcıya sohbette anlat. İstisna yalnızca çalışma için gerekli olanlar: dosyanın çalışmasını sağlayan başlıklar (shebang, `# /// script` bağımlılık bloğu, YAML frontmatter, lisans başlığı) ve araçların aradığı işaretler (örn. `repokurulum`). Var olan yorumlara dokunma; kullanıcı istemedikçe silme.",
-    "**Kesinti koruması:** Uzun araştırma/kod işlerinde (3+ kaynak, 3+ dosya ya da alt ajan) proje klasöründe `.claude-is/<görev>.md` iş defteri tut (Hedef, Plan, Tamamlananlar, Bulgular+kaynak, Sıradaki) ve her adımdan sonra güncelle; alt ajana defter yolunu ver. Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; aynı web isteğini tekrarlama (yerel kayıttan gelir)."
+    "**Kesinti koruması:** Uzun araştırma/kod işlerinde (3+ kaynak, 3+ dosya ya da alt ajan) proje klasöründe `.claude-is/<görev>.md` iş defteri tut (Hedef, Plan, Tamamlananlar, Bulgular+kaynak, Sıradaki) ve her adımdan sonra güncelle; alt ajana defter yolunu ver. Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; aynı web isteğini tekrarlama (yerel kayıttan gelir).",
+    "**GLM oturumu:** Durum satırında `[glm]` görünüyorsa model GLM'dir: yerleşik WebSearch kapalıdır, aramada DuckDuckGo/Tavily/Exa MCP kullan; görsel/ekran görüntüsü okumada zayıf kalabilir, gerekirse kullanıcıdan metin iste."
   ],
   "etiketler": {
     "tetik": "Tetikleyici",
@@ -2374,7 +2375,7 @@
       "kategori": "6. Claude ayarlari",
       "lisans": "-",
       "repo": "",
-      "aciklama": "Windows Terminal'e 'Claude' profili ekler ve varsayilan yapar: her yeni sekme ClaudeAc.bat gibi acilir (hesap, klasor ve konusma secimi), her sekme ayri konusma. Menude hesap basina profiller",
+      "aciklama": "Windows Terminal'e 'Claude' profili ekler ve varsayilan yapar: her yeni sekme ClaudeAc.bat gibi acilir (hesap, klasor ve konusma secimi), her sekme ayri konusma. Menude hesap basina profiller; GLM kuruluysa mavi 'GLM' sekmesi",
       "varsayilan": true,
       "gerekir": [
         "claude",
@@ -2425,7 +2426,8 @@
           "ne_zaman_degil": [],
           "nasil": [
             "Yeni sekme (Ctrl+Shift+T / +) = ClaudeAc menüsü: klasör, sonra konuşma seçimi; her sekme ayrı konuşma",
-            "Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır)"
+            "Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır)",
+            "GLM ile çalışmak için '+' yanındaki ok > 'GLM' (mavi sekme); aynı klasör/konuşma menüsü, GLM modeliyle"
           ],
           "dogrula": "Sekme başlığında 'Claude - <hesap>' görünmeli."
         }
@@ -2567,6 +2569,15 @@
             "tur": "dosya-kopyala",
             "kaynak": "installer/claude/agents/glm-kodcu.md",
             "hedef": "%USERPROFILE%\\.claude\\agents\\glm-kodcu.md"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-glm-ayar.json",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-glm-ayar.json"
+          },
+          {
+            "tur": "ps",
+            "komut": "$t = Join-Path $env:USERPROFILE '.claude\\repokurulum-terminal.ps1'; if (Test-Path -LiteralPath $t) { & powershell -NoProfile -ExecutionPolicy Bypass -File $t | Out-Null }; exit 0"
           }
         ]
       ],
@@ -2584,7 +2595,7 @@
           "ciktiyi_goster": true
         }
       ],
-      "kurulum_notu": "GLM: baglanti testinin ciktisi yukarida (OK gorunmeliydi). Model varsayilan glm-5.3; ucretsiz anahtarin baska modele izin veriyorsa: setx GLM_MODEL glm-5.3-flash. Elle deneme: glm-kod -p \"merhaba\"",
+      "kurulum_notu": "GLM: baglanti testinin ciktisi yukarida (OK gorunmeliydi). Model varsayilan glm-5.3; ucretsiz anahtarin baska modele izin veriyorsa: setx GLM_MODEL glm-5.3-flash. Elle deneme: glm-kod -p \"merhaba\" Etkilesimli GLM: Windows Terminal'de 'GLM' sekmesi (ya da Claude menusunde hesap = glm). GLM'de yerlesik WebSearch kapali; arama DuckDuckGo/Tavily/Exa MCP ile.",
       "kurallar": [
         {
           "ihtiyac": "kod-yazma",

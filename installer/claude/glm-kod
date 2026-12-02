@@ -22,4 +22,6 @@ export CLAUDE_CODE_SUBAGENT_MODEL="$MODEL"
 export API_TIMEOUT_MS=3000000
 export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 export REPOKURULUM_GLM=1
+AYAR="$HOME/.claude/repokurulum-glm-ayar.json"
+if [ -f "$AYAR" ]; then exec claude --settings "$AYAR" "$@"; fi
 exec claude "$@"

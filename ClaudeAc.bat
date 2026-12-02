@@ -113,6 +113,17 @@ if errorlevel 2 set "MOD=devam"
 if errorlevel 3 set "MOD=sec"
 
 :calistir
+set "ARAC=claude"
+set "ARAC_ADI=claude"
+if /i "%HESAP%"=="glm" (
+  set "ARAC=%USERPROFILE%\.local\bin\glm-kod.cmd"
+  set "ARAC_ADI=glm-kod"
+  set "REPOKURULUM_GLM_SEKME=1"
+)
+if /i "%HESAP%"=="glm" if not exist "%USERPROFILE%\.local\bin\glm-kod.cmd" (
+  echo [HATA] GLM kurulu degil. Repo Kurulum'da "GLM kod ajanlari" bilesenini kur.
+  goto :bitir_hata
+)
 set "BAYRAK="
 if /i "%MOD%"=="devam" set "BAYRAK=--continue"
 if /i "%MOD%"=="sec"   set "BAYRAK=--resume"
@@ -121,13 +132,13 @@ title Claude Code - %HESAP% - %KLASOR%
 echo.
 echo  Hesap  : %HESAP%
 echo  Klasor : %KLASOR%
-echo  Komut  : claude %BAYRAK%
+echo  Komut  : %ARAC_ADI% %BAYRAK%
 echo  (Cikmak icin Claude icinde /exit yaz veya Ctrl+C'ye iki kez bas)
 echo  Ilk kez acilan klasorde "Quick safety check" sorusu gelir: kendi klasorunse "Yes, I trust this folder" sec.
 echo  Claude'a ilk girisinde tarayici acilir, hesabinla giris yap. Sonra /mcp ile sunuculari kontrol edebilirsin.
 echo.
 if "%CLAUDEAC_KURU%"=="1" (
-  echo KURU CALISMA: claude %BAYRAK% HESAP=%HESAP% CLAUDE_CONFIG_DIR=%CLAUDE_CONFIG_DIR%
+  echo KURU CALISMA: %ARAC_ADI% %BAYRAK% HESAP=%HESAP% CLAUDE_CONFIG_DIR=%CLAUDE_CONFIG_DIR%
   endlocal & exit /b 0
 )
 REM Acmadan once Claude Code'u guncelle (yeni surum varsa indirilir; yoksa birkac saniye surer)
@@ -140,9 +151,9 @@ if not "%CLAUDEAC_GUNCELLEME%"=="0" (
   findstr /i /c:"Error" /c:"Failed" "%AYAR%\claude-update.txt" >nul && echo  Guncelleme yapilamadi; Claude mevcut surumle aciliyor. Ayrinti: %AYAR%\claude-update.txt
   echo.
 )
-call claude %BAYRAK%
+call "%ARAC%" %BAYRAK%
 echo.
-echo  Claude kapandi.
+echo  %ARAC_ADI% kapandi.
 pause
 endlocal & exit /b 0
 

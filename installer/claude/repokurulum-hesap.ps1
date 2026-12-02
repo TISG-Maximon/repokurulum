@@ -15,7 +15,10 @@ function Get-DuzAd([string]$s) {
 
 if ($Liste) {
     'ana'
-    if (Test-Path -LiteralPath $Kok) { Get-ChildItem -LiteralPath $Kok -Directory | ForEach-Object { $_.Name } }
+    $adlar = @()
+    if (Test-Path -LiteralPath $Kok) { $adlar = @(Get-ChildItem -LiteralPath $Kok -Directory | ForEach-Object { $_.Name }) }
+    if ((Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.local\bin\glm-kod.cmd')) -and $adlar -notcontains 'glm') { $adlar += 'glm' }
+    $adlar
     exit 0
 }
 

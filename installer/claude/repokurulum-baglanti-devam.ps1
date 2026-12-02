@@ -1,6 +1,6 @@
 # repokurulum
 $ErrorActionPreference = 'SilentlyContinue'
-if ($env:REPOKURULUM_GLM -eq '1') { exit 0 }
+if ($env:REPOKURULUM_GLM -eq '1' -and $env:REPOKURULUM_GLM_SEKME -ne '1') { exit 0 }
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 $Kok = Join-Path $env:LOCALAPPDATA 'RepoKurulum'
 $LogYolu = Join-Path $Kok 'logs\baglanti-devam.log'
