@@ -2374,7 +2374,7 @@
       "kategori": "6. Claude ayarlari",
       "lisans": "-",
       "repo": "",
-      "aciklama": "Windows Terminal'e 'Claude' profili ekler ve varsayilan yapar: her yeni sekme son klasor ve hesapta yeni bir Claude konusmasi acar. Menude 'Claude (klasor sec)' ve hesap basina profiller",
+      "aciklama": "Windows Terminal'e 'Claude' profili ekler ve varsayilan yapar: her yeni sekme ClaudeAc.bat gibi acilir (hesap, klasor ve konusma secimi), her sekme ayri konusma. Menude hesap basina profiller",
       "varsayilan": true,
       "gerekir": [
         "claude",
@@ -2387,11 +2387,6 @@
       },
       "kur": [
         [
-          {
-            "tur": "dosya-kopyala",
-            "kaynak": "installer/claude/claude-sekme.cmd",
-            "hedef": "%USERPROFILE%\\.local\\bin\\claude-sekme.cmd"
-          },
           {
             "tur": "dosya-kopyala",
             "kaynak": "ClaudeAc.bat",
@@ -2417,7 +2412,7 @@
           }
         ]
       ],
-      "kurulum_notu": "Windows Terminal'i ac: her yeni sekme (Ctrl+Shift+T veya +) Claude ile acilir, her sekme ayri konusma. Baska klasor: + yanindaki ok > 'Claude (klasor sec)'. Hesap: 'Claude - <hesap>' profilleri.",
+      "kurulum_notu": "Windows Terminal'i ac: her yeni sekme (Ctrl+Shift+T veya +) Claude menusunu acar: klasor sec, konusma sec. Belirli hesap icin: + yanindaki ok > 'Claude - <hesap>'.",
       "kurallar": [
         {
           "ihtiyac": "is-akisi",
@@ -2429,8 +2424,8 @@
           ],
           "ne_zaman_degil": [],
           "nasil": [
-            "Yeni sekme = yeni konuşma (son klasör ve hesapta)",
-            "Farklı klasör: '+' yanındaki ok > 'Claude (klasör seç)'; farklı hesap: 'Claude - <hesap>'"
+            "Yeni sekme (Ctrl+Shift+T / +) = ClaudeAc menüsü: klasör, sonra konuşma seçimi; her sekme ayrı konuşma",
+            "Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır)"
           ],
           "dogrula": "Sekme başlığında 'Claude - <hesap>' görünmeli."
         }

@@ -14,11 +14,11 @@ $hesaplar = @('ana')
 $kok = Join-Path $env:USERPROFILE '.claude-hesaplar'
 if (Test-Path -LiteralPath $kok) { $hesaplar += @(Get-ChildItem -LiteralPath $kok -Directory | ForEach-Object { $_.Name }) }
 
+$ac = Join-Path $bin 'ClaudeAc.bat'
 $profiller = @()
-$profiller += [ordered]@{ guid = (Get-Kimlik 'claude'); name = 'Claude'; commandline = ('cmd.exe /k "' + (Join-Path $bin 'claude-sekme.cmd') + '"'); startingDirectory = '%USERPROFILE%'; tabTitle = 'Claude'; hidden = $false }
-$profiller += [ordered]@{ guid = (Get-Kimlik 'claude-klasor'); name = 'Claude (klasor sec)'; commandline = ('cmd.exe /k "' + (Join-Path $bin 'ClaudeAc.bat') + '"'); startingDirectory = '%USERPROFILE%'; tabTitle = 'Claude'; hidden = $false }
+$profiller += [ordered]@{ guid = (Get-Kimlik 'claude'); name = 'Claude'; commandline = ('cmd.exe /k "' + $ac + '"'); startingDirectory = '%USERPROFILE%'; tabTitle = 'Claude'; hidden = $false }
 foreach ($h in $hesaplar) {
-    $profiller += [ordered]@{ guid = (Get-Kimlik ('claude-hesap-' + $h)); name = ('Claude - ' + $h); commandline = ('cmd.exe /k "' + (Join-Path $bin 'claude-sekme.cmd') + '" ' + $h); startingDirectory = '%USERPROFILE%'; tabTitle = ('Claude - ' + $h); hidden = $false }
+    $profiller += [ordered]@{ guid = (Get-Kimlik ('claude-hesap-' + $h)); name = ('Claude - ' + $h); commandline = ('cmd.exe /k "' + $ac + '" "" "" ' + $h); startingDirectory = '%USERPROFILE%'; tabTitle = ('Claude - ' + $h); hidden = $false }
 }
 $fragKlasor = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\RepoKurulum'
 New-Item -ItemType Directory -Force -Path $fragKlasor | Out-Null
