@@ -933,55 +933,70 @@ $bant.ForeColor = [System.Drawing.Color]::FromArgb(90, 60, 0)
 $bant.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
 $script:Bant = $bant
 
-$lv = New-Object System.Windows.Forms.ListView
-$lv.View = 'Details'; $lv.CheckBoxes = $true; $lv.FullRowSelect = $true; $lv.GridLines = $true
-$lv.Dock = 'Fill'; $lv.ShowItemToolTips = $true
-[void]$lv.Columns.Add('Bilesen', 230)
-[void]$lv.Columns.Add('Durum', 105)
-[void]$lv.Columns.Add('Lisans', 110)
-[void]$lv.Columns.Add('Ne ise yarar', 520)
+function New-Liste {
+    $l = New-Object System.Windows.Forms.ListView
+    $l.View = 'Details'; $l.CheckBoxes = $true; $l.FullRowSelect = $true; $l.GridLines = $true
+    $l.Dock = 'Fill'; $l.ShowItemToolTips = $true
+    [void]$l.Columns.Add('Bilesen', 230)
+    [void]$l.Columns.Add('Durum', 105)
+    [void]$l.Columns.Add('Lisans', 110)
+    [void]$l.Columns.Add('Ne ise yarar', 520)
+    return $l
+}
+$lv = New-Liste
+$lvGlm = New-Liste
 $script:ListView = $lv
+$script:ListeGlm = $lvGlm
+function Get-Ogeler { return @($script:ListView.Items) + @($script:ListeGlm.Items) }
 
 $gruplar = @{}
 $script:AsilGrup = @{}
 $script:GrupUst = New-Object System.Windows.Forms.ListViewGroup('0. Guncelleme / Yeni', '0. Guncelleme / Yeni')
 [void]$lv.Groups.Add($script:GrupUst)
+$script:GrupUstGlm = New-Object System.Windows.Forms.ListViewGroup('0. GLM guncelleme / yeni (elle secilir)', '0. GLM guncelleme / yeni (elle secilir)')
+[void]$lvGlm.Groups.Add($script:GrupUstGlm)
 foreach ($b in $Tum) {
-    if (-not $gruplar.ContainsKey($b.kategori)) {
+    $hedefListe = $lv
+    if ([string]$b.sekme -eq 'glm') { $hedefListe = $lvGlm }
+    $anahtar = [string]$b.sekme + '|' + $b.kategori
+    if (-not $gruplar.ContainsKey($anahtar)) {
         $g = New-Object System.Windows.Forms.ListViewGroup($b.kategori, $b.kategori)
-        [void]$lv.Groups.Add($g); $gruplar[$b.kategori] = $g
+        [void]$hedefListe.Groups.Add($g); $gruplar[$anahtar] = $g
     }
     $it = New-Object System.Windows.Forms.ListViewItem($b.ad)
     [void]$it.SubItems.Add('...')
     [void]$it.SubItems.Add([string]$b.lisans)
     [void]$it.SubItems.Add([string]$b.aciklama)
-    $it.Group = $gruplar[$b.kategori]
-    $script:AsilGrup[$b.id] = $gruplar[$b.kategori]
+    $it.Group = $gruplar[$anahtar]
+    $script:AsilGrup[$b.id] = $gruplar[$anahtar]
     $it.Tag = $b.id
     $it.ToolTipText = [string]$b.repo
     $it.Checked = [bool]$b.varsayilan
-    [void]$lv.Items.Add($it)
+    [void]$hedefListe.Items.Add($it)
 }
 
 $script:BagimlilikKilit = $false
-$lv.add_ItemChecked({
+$isaretOlay = {
     param($s, $e)
     if ($script:BagimlilikKilit -or -not $e.Item.Checked) { return }
     $script:BagimlilikKilit = $true
     try {
         $gerekli = Get-Bagimliliklarla @([string]$e.Item.Tag)
-        foreach ($it in $script:ListView.Items) {
+        foreach ($it in (Get-Ogeler)) {
             if ($gerekli | Where-Object { $_.id -eq $it.Tag }) { $it.Checked = $true }
         }
     } finally { $script:BagimlilikKilit = $false }
-})
-$lv.add_ItemActivate({
-    $sec = $script:ListView.SelectedItems
+}
+$acOlay = {
+    param($s, $e)
+    $sec = $s.SelectedItems
     if ($sec.Count -gt 0 -and $sec[0].ToolTipText) { Start-Process $sec[0].ToolTipText }
-})
+}
+$lv.add_ItemChecked($isaretOlay); $lvGlm.add_ItemChecked($isaretOlay)
+$lv.add_ItemActivate($acOlay); $lvGlm.add_ItemActivate($acOlay)
 
 function Set-Durum([string]$Id, [string]$Durum) {
-    foreach ($it in $script:ListView.Items) {
+    foreach ($it in (Get-Ogeler)) {
         if ($it.Tag -eq $Id) {
             $it.SubItems[1].Text = $Durum
             switch ($Durum) {
@@ -1007,7 +1022,7 @@ function Update-TumDurumlar {
         $d = 'Yok'
         if ((Test-BilesenAna $b) -and -not (Test-EkKontrol $b)) {
             $d = 'Giris gerekli'
-            foreach ($it in $script:ListView.Items) { if ($it.Tag -eq $b.id) { $it.Checked = $true } }
+            foreach ($it in (Get-Ogeler)) { if ($it.Tag -eq $b.id) { $it.Checked = $true } }
         } elseif (Test-BilesenTemel $b) {
             $d = 'Kurulu'
             # Hizli kontrol: kurulum dosyalari degistiyse hemen goster (ag gerektirmez)
@@ -1016,8 +1031,8 @@ function Update-TumDurumlar {
         } elseif ($script:YeniBilesenler.ContainsKey($b.id)) { $d = 'Yeni' }
         Set-Durum $b.id $d
         # Uygulama/skill guncellemeleri otomatik isaretlenir; sistem araclari (winget) istege bagli
-        if ($d -eq 'Guncelleme var' -and -not ($b.guncelleme.tur -eq 'winget' -and $script:Guncellemeler[$b.id] -eq 'winget guncellemesi')) {
-            foreach ($it in $script:ListView.Items) { if ($it.Tag -eq $b.id) { $it.Checked = $true } }
+        if ($d -eq 'Guncelleme var' -and [string]$b.sekme -ne 'glm' -and -not ($b.guncelleme.tur -eq 'winget' -and $script:Guncellemeler[$b.id] -eq 'winget guncellemesi')) {
+            foreach ($it in (Get-Ogeler)) { if ($it.Tag -eq $b.id) { $it.Checked = $true } }
         }
     }
     Update-UstGrup
@@ -1026,13 +1041,14 @@ function Update-TumDurumlar {
 function Update-UstGrup {
     # Guncellemesi olan ve yeni bilesenleri listenin en ustundeki gruba tasi, bilgi seridini guncelle
     $gun = @(); $yen = @()
-    foreach ($it in $script:ListView.Items) {
+    foreach ($it in (Get-Ogeler)) {
         $id = [string]$it.Tag
         $ustte = $false
         if ($script:Guncellemeler.ContainsKey($id) -and $it.SubItems[1].Text -eq 'Guncelleme var') { $ustte = $true; $gun += $it.Text }
         elseif ($it.SubItems[1].Text -eq 'Yeni') { $ustte = $true; $yen += $it.Text }
         elseif ($it.SubItems[1].Text -eq 'Giris gerekli') { $ustte = $true; $gun += ($it.Text + ' (giris gerekli)') }
-        if ($ustte) { $it.Group = $script:GrupUst } else { $it.Group = $script:AsilGrup[$id] }
+        $ust = $script:GrupUst; if ($it.ListView -eq $script:ListeGlm) { $ust = $script:GrupUstGlm }
+        if ($ustte) { $it.Group = $ust } else { $it.Group = $script:AsilGrup[$id] }
     }
     $parcalar = @()
     if ($gun.Count -gt 0) { $parcalar += ('GUNCELLEME VAR ({0}): {1}  -> isaretliler Secilenleri Kur ile guncellenir (sistem araclari istege bagli)' -f $gun.Count, ($gun -join ', ')) }
@@ -1079,8 +1095,8 @@ $chkZorla    = New-Object System.Windows.Forms.CheckBox
 $chkZorla.Text = 'MCP kayitlarini yeniden ekle'; $chkZorla.Width = 200; $chkZorla.Height = 30
 [void]$panel.Controls.Add($chkZorla)
 
-$btnVars.add_Click({ foreach ($it in $script:ListView.Items) { $it.Checked = [bool]$IdTablo[[string]$it.Tag].varsayilan } })
-$btnHic.add_Click({ foreach ($it in $script:ListView.Items) { $it.Checked = $false } })
+$btnVars.add_Click({ foreach ($it in (Get-Ogeler)) { $it.Checked = [bool]$IdTablo[[string]$it.Tag].varsayilan } })
+$btnHic.add_Click({ foreach ($it in (Get-Ogeler)) { $it.Checked = $false } })
 $btnLog.add_Click({ Start-Process explorer.exe $LogDir })
 $btnKural.add_Click({
     $form.UseWaitCursor = $true
@@ -1108,7 +1124,7 @@ $btnClaude.add_Click({
     $wt = (Get-Command wt.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     if (-not $wt) { $aday = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\wt.exe'; if (Test-Path -LiteralPath $aday) { $wt = $aday } }
     if ((Test-Path -LiteralPath $bat) -and $wt) {
-        Start-Process $wt -ArgumentList @('-w', '0', 'new-tab', '--title', 'Claude', '-d', ('"' + $env:USERPROFILE + '"'), 'cmd', '/k', ('"' + $bat + '"'))
+        Start-Process $wt -ArgumentList @('-w', 'claude', 'new-tab', '--title', 'Claude', '-d', ('"' + $env:USERPROFILE + '"'), 'cmd', '/k', ('"' + $bat + '"'))
     } elseif (Test-Path -LiteralPath $bat) {
         Start-Process $env:ComSpec -ArgumentList '/c', ('"' + $bat + '"') -WorkingDirectory $env:USERPROFILE
     } else {
@@ -1117,12 +1133,12 @@ $btnClaude.add_Click({
 })
 
 $btnKur.add_Click({
-    $idler = @($script:ListView.CheckedItems | ForEach-Object { [string]$_.Tag })
+    $idler = @(Get-Ogeler | Where-Object { $_.Checked } | ForEach-Object { [string]$_.Tag })
     if ($idler.Count -eq 0) { [System.Windows.Forms.MessageBox]::Show('Hicbir bilesen secilmedi.') | Out-Null; return }
     $script:Zorla = $chkZorla.Checked
     Set-Variable -Name Zorla -Value $chkZorla.Checked -Scope Script
     foreach ($c in $panel.Controls) { $c.Enabled = $false }
-    $script:ListView.Enabled = $false
+    $script:ListView.Enabled = $false; $script:ListeGlm.Enabled = $false
     $script:Hatalar = 0
     $plan = Get-Bagimliliklarla $idler
     $progress.Maximum = [Math]::Max(1, $plan.Count); $progress.Value = 0
@@ -1138,7 +1154,7 @@ $btnKur.add_Click({
         $script:Hatalar++
     } finally {
         foreach ($c in $panel.Controls) { $c.Enabled = $true }
-        $script:ListView.Enabled = $true
+        $script:ListView.Enabled = $true; $script:ListeGlm.Enabled = $true
         Update-UstGrup
     }
     if ($script:Hatalar -eq 0) {
@@ -1150,8 +1166,76 @@ $btnKur.add_Click({
     }
 })
 
+$sekmeler = New-Object System.Windows.Forms.TabControl
+$sekmeler.Dock = 'Fill'
+$sayfaClaude = New-Object System.Windows.Forms.TabPage; $sayfaClaude.Text = '  Claude  '
+$sayfaGlm = New-Object System.Windows.Forms.TabPage; $sayfaGlm.Text = '  GLM  '
+$sayfaClaude.Controls.Add($lv)
+
+$glmPanel = New-Object System.Windows.Forms.FlowLayoutPanel
+$glmPanel.Dock = 'Top'; $glmPanel.Height = 44; $glmPanel.Padding = New-Object System.Windows.Forms.Padding(6, 8, 6, 0)
+$glmPanel.BackColor = [System.Drawing.Color]::FromArgb(232, 240, 254)
+function New-Etiket([string]$m) { $e = New-Object System.Windows.Forms.Label; $e.Text = $m; $e.AutoSize = $true; $e.Padding = New-Object System.Windows.Forms.Padding(0, 6, 0, 0); [void]$glmPanel.Controls.Add($e); return $e }
+[void](New-Etiket 'Model:')
+$cmbModel = New-Object System.Windows.Forms.ComboBox; $cmbModel.Width = 170; $cmbModel.DropDownStyle = 'DropDown'; [void]$glmPanel.Controls.Add($cmbModel)
+[void](New-Etiket '  Efor:')
+$cmbEfor = New-Object System.Windows.Forms.ComboBox; $cmbEfor.Width = 90; $cmbEfor.DropDownStyle = 'DropDownList'
+[void]$cmbEfor.Items.AddRange(@('dusuk', 'orta', 'yuksek')); [void]$glmPanel.Controls.Add($cmbEfor)
+$btnGlmModel = New-Object System.Windows.Forms.Button; $btnGlmModel.Text = 'Modelleri Guncelle'; $btnGlmModel.Width = 130; $btnGlmModel.Height = 26; [void]$glmPanel.Controls.Add($btnGlmModel)
+$btnGlmAc = New-Object System.Windows.Forms.Button; $btnGlmAc.Text = "GLM'i Ac (GLM penceresi)"; $btnGlmAc.Width = 180; $btnGlmAc.Height = 26
+$btnGlmAc.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold); [void]$glmPanel.Controls.Add($btnGlmAc)
+$sayfaGlm.Controls.Add($lvGlm)
+$sayfaGlm.Controls.Add($glmPanel)
+[void]$sekmeler.TabPages.Add($sayfaClaude)
+[void]$sekmeler.TabPages.Add($sayfaGlm)
+
+$script:GlmAyarYolu = Join-Path $env:LOCALAPPDATA 'RepoKurulum\glm-ayar.json'
+$script:EforKod = @{ dusuk = 'low'; orta = 'medium'; yuksek = 'high' }
+function Read-GlmAyar {
+    $cmbModel.Items.Clear()
+    $a = $null
+    if (Test-Path -LiteralPath $script:GlmAyarYolu) { try { $a = [IO.File]::ReadAllText($script:GlmAyarYolu) | ConvertFrom-Json } catch { } }
+    $liste = @('glm-5.4', 'glm-5.3', 'glm-5.3-flash')
+    if ($a -and @($a.modeller).Count -gt 0) { $liste = @($a.modeller) }
+    [void]$cmbModel.Items.AddRange([object[]]$liste)
+    $cmbModel.Text = if ($a -and $a.model) { [string]$a.model } else { $liste[0] }
+    $e = if ($a -and $a.efor) { [string]$a.efor } else { 'medium' }
+    $cmbEfor.SelectedItem = ($script:EforKod.GetEnumerator() | Where-Object { $_.Value -eq $e } | Select-Object -First 1).Key
+}
+function Save-GlmAyar {
+    $a = [ordered]@{}
+    if (Test-Path -LiteralPath $script:GlmAyarYolu) { try { $j = [IO.File]::ReadAllText($script:GlmAyarYolu) | ConvertFrom-Json; foreach ($p in $j.PSObject.Properties) { $a[$p.Name] = $p.Value } } catch { } }
+    $a['model'] = $cmbModel.Text.Trim()
+    if ($cmbEfor.SelectedItem) { $a['efor'] = $script:EforKod[[string]$cmbEfor.SelectedItem] }
+    New-Item -ItemType Directory -Force -Path (Split-Path $script:GlmAyarYolu) | Out-Null
+    [IO.File]::WriteAllText($script:GlmAyarYolu, ($a | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
+}
+$cmbModel.add_Leave({ Save-GlmAyar })
+$cmbModel.add_SelectedIndexChanged({ Save-GlmAyar })
+$cmbEfor.add_SelectedIndexChanged({ Save-GlmAyar })
+$btnGlmModel.add_Click({
+    $glmAc = Join-Path $env:USERPROFILE '.claude\repokurulum-glm-ac.ps1'
+    if (-not (Test-Path -LiteralPath $glmAc)) { [System.Windows.Forms.MessageBox]::Show("Once GLM sekmesinden 'GLM penceresi' bilesenini kur.") | Out-Null; return }
+    $form.UseWaitCursor = $true
+    $once = @($cmbModel.Items)
+    $yeni = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $glmAc -Modeller)
+    $form.UseWaitCursor = $false
+    Read-GlmAyar
+    $farkli = @($yeni | Where-Object { $once -notcontains $_ })
+    if ($farkli.Count -gt 0) { Write-Log ('Yeni GLM modelleri: ' + ($farkli -join ', ')) 'UYARI' } else { Write-Log ('GLM modelleri: ' + ($yeni -join ', ')) 'OK' }
+})
+$btnGlmAc.add_Click({
+    Save-GlmAyar
+    $glmAc = Join-Path $env:USERPROFILE '.claude\repokurulum-glm-ac.ps1'
+    if (-not (Test-Path -LiteralPath $glmAc)) { [System.Windows.Forms.MessageBox]::Show("Once GLM sekmesinden 'GLM penceresi' bilesenini kur.") | Out-Null; return }
+    $wt = (Get-Command wt.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if ($wt) { Start-Process $wt -ArgumentList @('-w', 'glm', 'new-tab', '-p', 'GLM') }
+    else { Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $glmAc + '"')) }
+})
+Read-GlmAyar
+
 # Dock sirasi: once Fill, sonra Bottom/Top (WinForms ters sirayla yerlestirir)
-$form.Controls.Add($lv)
+$form.Controls.Add($sekmeler)
 $form.Controls.Add($panel)
 $form.Controls.Add($durum)
 $form.Controls.Add($progress)
@@ -1179,7 +1263,7 @@ $form.add_Shown({
         foreach ($c in $panel.Controls) { $c.Enabled = $true }
     }
     if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') {
-        Write-Log ("ARAYUZ_OK - {0} satir listelendi" -f $script:ListView.Items.Count) 'OK'
+        Write-Log ("ARAYUZ_OK - {0} satir listelendi (GLM: {1})" -f @(Get-Ogeler).Count, $script:ListeGlm.Items.Count) 'OK'
         $form.Close()
     }
 })

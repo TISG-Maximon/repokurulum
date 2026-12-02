@@ -17,7 +17,6 @@ if ($Liste) {
     'ana'
     $adlar = @()
     if (Test-Path -LiteralPath $Kok) { $adlar = @(Get-ChildItem -LiteralPath $Kok -Directory | ForEach-Object { $_.Name }) }
-    if ((Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.local\bin\glm-kod.cmd')) -and $adlar -notcontains 'glm') { $adlar += 'glm' }
     $adlar
     exit 0
 }

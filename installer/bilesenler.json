@@ -1,5 +1,5 @@
 {
-  "surum": "1.19.0",
+  "surum": "1.20.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -2375,7 +2375,7 @@
       "kategori": "6. Claude ayarlari",
       "lisans": "-",
       "repo": "",
-      "aciklama": "Windows Terminal'e 'Claude' profili ekler ve varsayilan yapar: her yeni sekme ClaudeAc.bat gibi acilir (hesap, klasor ve konusma secimi), her sekme ayri konusma. Menude hesap basina profiller; GLM kuruluysa mavi 'GLM' sekmesi",
+      "aciklama": "Windows Terminal'e 'Claude' profili ekler ve varsayilan yapar: her yeni sekme ClaudeAc.bat gibi acilir (hesap, klasor ve konusma secimi), her sekme ayri konusma. Menude hesap basina profiller",
       "varsayilan": true,
       "gerekir": [
         "claude",
@@ -2426,8 +2426,7 @@
           "ne_zaman_degil": [],
           "nasil": [
             "Yeni sekme (Ctrl+Shift+T / +) = ClaudeAc menüsü: klasör, sonra konuşma seçimi; her sekme ayrı konuşma",
-            "Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır)",
-            "GLM ile çalışmak için '+' yanındaki ok > 'GLM' (mavi sekme); aynı klasör/konuşma menüsü, GLM modeliyle"
+            "Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır)"
           ],
           "dogrula": "Sekme başlığında 'Claude - <hesap>' görünmeli."
         }
@@ -2533,7 +2532,7 @@
     {
       "id": "glm-ajanlar",
       "ad": "GLM kod ajanlari (GLM 5.3, Z.ai API anahtari)",
-      "kategori": "6. Claude ayarlari",
+      "kategori": "GLM",
       "lisans": "Z.ai",
       "repo": "https://docs.z.ai",
       "aciklama": "Kod yazma islerini GLM 5.3'e dagitir: glm-kod komutu + glm-kodcu alt ajani (paralel calisabilir). Ana Claude oturumu ve aboneligi etkilenmez",
@@ -2574,10 +2573,6 @@
             "tur": "dosya-kopyala",
             "kaynak": "installer/claude/repokurulum-glm-ayar.json",
             "hedef": "%USERPROFILE%\\.claude\\repokurulum-glm-ayar.json"
-          },
-          {
-            "tur": "ps",
-            "komut": "$t = Join-Path $env:USERPROFILE '.claude\\repokurulum-terminal.ps1'; if (Test-Path -LiteralPath $t) { & powershell -NoProfile -ExecutionPolicy Bypass -File $t | Out-Null }; exit 0"
           }
         ]
       ],
@@ -2595,7 +2590,7 @@
           "ciktiyi_goster": true
         }
       ],
-      "kurulum_notu": "GLM: baglanti testinin ciktisi yukarida (OK gorunmeliydi). Model varsayilan glm-5.3; ucretsiz anahtarin baska modele izin veriyorsa: setx GLM_MODEL glm-5.3-flash. Elle deneme: glm-kod -p \"merhaba\" Etkilesimli GLM: Windows Terminal'de 'GLM' sekmesi (ya da Claude menusunde hesap = glm). GLM'de yerlesik WebSearch kapali; arama DuckDuckGo/Tavily/Exa MCP ile.",
+      "kurulum_notu": "GLM: baglanti testinin ciktisi yukarida (OK gorunmeliydi). Model varsayilan glm-5.3; ucretsiz anahtarin baska modele izin veriyorsa: setx GLM_MODEL glm-5.3-flash. Elle deneme: glm-kod -p \"merhaba\"",
       "kurallar": [
         {
           "ihtiyac": "kod-yazma",
@@ -2617,6 +2612,59 @@
             "Alternatif: ajan başlatmadan `glm-kod -p \"<görev>\" --permission-mode acceptEdits --output-format text` komutunu Bash'te (gerekirse arka planda) çalıştır"
           ],
           "dogrula": "GLM'nin değişikliğini körü körüne kabul etme: ana oturum `git diff`'i okur ve testleri kendisi çalıştırır; sorun varsa düzeltir veya görevi daha net tarifle tekrar verir."
+        }
+      ],
+      "sekme": "glm"
+    },
+    {
+      "id": "glm-pencere",
+      "ad": "GLM penceresi (ayri terminal, model/efor secimi)",
+      "kategori": "GLM",
+      "sekme": "glm",
+      "lisans": "-",
+      "repo": "",
+      "aciklama": "GLM ayri Windows Terminal penceresinde acilir: model (Z.ai'den canli liste) ve efor secimi, klasor ve konusma menusu; Claude'dan bagimsiz ayar ve gecmis; yeni GLM modeli cikinca haber verir. Masaustunde 'GLM' kisayolu",
+      "varsayilan": false,
+      "gerekir": [
+        "glm-ajanlar",
+        "claude-sekmeler"
+      ],
+      "kontrol": {
+        "dosya": [
+          "%USERPROFILE%\\.claude\\repokurulum-glm-ac.ps1"
+        ]
+      },
+      "kur": [
+        [
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-glm-ac.ps1",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-glm-ac.ps1"
+          },
+          {
+            "tur": "ps",
+            "komut": "$ws = New-Object -ComObject WScript.Shell; $lnk = $ws.CreateShortcut([Environment]::GetFolderPath('Desktop') + '\\GLM.lnk'); $wt = (Get-Command wt.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source; $ac = Join-Path $env:USERPROFILE '.claude\\repokurulum-glm-ac.ps1'; if ($wt) { $lnk.TargetPath = $wt; $lnk.Arguments = '-w glm new-tab -p GLM' } else { $lnk.TargetPath = 'powershell.exe'; $lnk.Arguments = ('-NoProfile -ExecutionPolicy Bypass -File \"' + $ac + '\"') }; $lnk.Description = 'GLM (Claude Code + GLM modeli)'; $lnk.WorkingDirectory = $env:USERPROFILE; $lnk.Save(); $t = Join-Path $env:USERPROFILE '.claude\\repokurulum-terminal.ps1'; if (Test-Path -LiteralPath $t) { & powershell -NoProfile -ExecutionPolicy Bypass -File $t | Out-Null }; exit 0"
+          }
+        ]
+      ],
+      "kurulum_notu": "GLM: masaustundeki 'GLM' kisayolu ya da Repo Kurulum > GLM sekmesi > 'GLM'i Ac'. GLM penceresinde yeni sekme: Ctrl+Shift+D. Model/efor: acilis menusu ya da Repo Kurulum GLM sekmesi.",
+      "kurallar": [
+        {
+          "ihtiyac": "model",
+          "oncelik": 9,
+          "arac": "GLM penceresi",
+          "metin": "GLM ile ayrı pencerede, Claude'dan bağımsız model/efor ayarıyla çalışmak.",
+          "ne_zaman": [
+            "Kullanıcı GLM ile çalışmak istiyor (durum satırında [GLM])"
+          ],
+          "ne_zaman_degil": [
+            "Claude aboneliğiyle çalışılacak iş"
+          ],
+          "nasil": [
+            "GLM'de yerleşik WebSearch kapalı: aramada DuckDuckGo/Tavily/Exa MCP kullan",
+            "Model/efor değişikliği: GLM penceresinin açılış menüsü ya da Repo Kurulum > GLM sekmesi"
+          ],
+          "dogrula": "Durum satırında [GLM] ve seçilen model görünmeli."
         }
       ]
     }

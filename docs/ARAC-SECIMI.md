@@ -59,6 +59,7 @@ Komut satırından da alabilirsin:
 | Ana bağlamı kirletmeden uzun araştırma | **derin-analist (Opus, high)** |
 | Çok dosyalı veya riskli değişiklik tamamlandı | **dogrulayici (Sonnet, medium)** |
 | Kullanıcıya teslim edilecek önemli bir sonuç var | **dogrulayici (Sonnet, medium)** |
+| Kullanıcı GLM ile çalışmak istiyor (durum satırında [GLM]) | **GLM penceresi** |
 | Yeni fonksiyon/modül, test yazma, mekanik refactor, şablon/tekrar eden kod gibi iyi tanımlanmış kod yazma işleri | **glm-kodcu (GLM 5.3)** |
 | Birbirinden bağımsız 2+ kod işi var (her biri ayrı dosya setinde): her biri için ayrı glm-kodcu'yu TEK mesajda başlat | **glm-kodcu (GLM 5.3)** |
 | İstek önceki bir işe, karara veya konuşmaya atıf yapıyor ("geçen sefer", "daha önce", "kaldığımız yerden", "neden böyle yapmıştık") | **notebooklm (Claude Hafiza'dan okuma)** |
@@ -129,7 +130,7 @@ Komut satırından da alabilirsin:
 
 ## Model ve alt ajan seçimi
 **Tetikleyici:** Her istek. Önce işi parçalara ayır; her parça için aşağıdaki sırayla karar ver.
-Araçları bu sırayla değerlendir: ana oturum (Opus, medium) > hizli-isci (Sonnet, medium) > derin-analist (Opus, high) > dogrulayici (Sonnet, medium)
+Araçları bu sırayla değerlendir: ana oturum (Opus, medium) > hizli-isci (Sonnet, medium) > derin-analist (Opus, high) > dogrulayici (Sonnet, medium) > GLM penceresi
 
 ### 1. **ana oturum (Opus, medium)**
 - **Amaç:** Varsayılan: işi kendin, doğrudan yap.
@@ -158,6 +159,13 @@ Araçları bu sırayla değerlendir: ana oturum (Opus, medium) > hizli-isci (Son
 - **Ne zaman değil:** Küçük değişiklik (testi kendin çalıştır); Doğrulamanın toplam maliyeti (ajan başlatma + bağlam aktarımı + raporu okuma) işin kendisinden fazla
 - **Nasıl:** Başarı ölçütlerini madde madde ver
 - **Doğrula:** KALDI veya DOĞRULANAMADI dönen her maddeyi düzelt ya da kullanıcıya bildir.
+
+### 5. **GLM penceresi**
+- **Amaç:** GLM ile ayrı pencerede, Claude'dan bağımsız model/efor ayarıyla çalışmak.
+- **Ne zaman:** Kullanıcı GLM ile çalışmak istiyor (durum satırında [GLM])
+- **Ne zaman değil:** Claude aboneliğiyle çalışılacak iş
+- **Nasıl:** GLM'de yerleşik WebSearch kapalı: aramada DuckDuckGo/Tavily/Exa MCP kullan; Model/efor değişikliği: GLM penceresinin açılış menüsü ya da Repo Kurulum > GLM sekmesi
+- **Doğrula:** Durum satırında [GLM] ve seçilen model görünmeli.
 
 > Not: Alt ajan bağlamı sıfırdan kurar (ek token). Görev + bağlam aktarımı + sonucu doğrulama toplamı işi doğrudan yapmaktan fazlaysa alt ajan KULLANMA.
 
@@ -380,7 +388,7 @@ Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > kesinti k
 ### 5. **Claude sekmeleri**
 - **Amaç:** Birden çok Claude konuşmasını Windows Terminal sekmelerinde paralel yürütmek.
 - **Ne zaman:** Kullanıcı aynı anda birden çok konuşma/iş istiyor
-- **Nasıl:** Yeni sekme (Ctrl+Shift+T / +) = ClaudeAc menüsü: klasör, sonra konuşma seçimi; her sekme ayrı konuşma; Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır); GLM ile çalışmak için '+' yanındaki ok > 'GLM' (mavi sekme); aynı klasör/konuşma menüsü, GLM modeliyle
+- **Nasıl:** Yeni sekme (Ctrl+Shift+T / +) = ClaudeAc menüsü: klasör, sonra konuşma seçimi; her sekme ayrı konuşma; Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır)
 - **Doğrula:** Sekme başlığında 'Claude - <hesap>' görünmeli.
 
 ### 6. **Windows Terminal**

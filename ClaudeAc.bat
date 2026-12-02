@@ -115,15 +115,6 @@ if errorlevel 3 set "MOD=sec"
 :calistir
 set "ARAC=claude"
 set "ARAC_ADI=claude"
-if /i "%HESAP%"=="glm" (
-  set "ARAC=%USERPROFILE%\.local\bin\glm-kod.cmd"
-  set "ARAC_ADI=glm-kod"
-  set "REPOKURULUM_GLM_SEKME=1"
-)
-if /i "%HESAP%"=="glm" if not exist "%USERPROFILE%\.local\bin\glm-kod.cmd" (
-  echo [HATA] GLM kurulu degil. Repo Kurulum'da "GLM kod ajanlari" bilesenini kur.
-  goto :bitir_hata
-)
 set "BAYRAK="
 if /i "%MOD%"=="devam" set "BAYRAK=--continue"
 if /i "%MOD%"=="sec"   set "BAYRAK=--resume"

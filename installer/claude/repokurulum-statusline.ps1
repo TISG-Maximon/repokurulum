@@ -10,7 +10,7 @@ $ham = [Console]::In.ReadToEnd()
 try { $j = $ham | ConvertFrom-Json } catch { Write-Output 'Claude'; exit 0 }
 
 $Hesap = 'ana'; $HesapEk = ''
-if ($env:CLAUDE_CONFIG_DIR) { $Hesap = Split-Path $env:CLAUDE_CONFIG_DIR -Leaf; $HesapEk = '-' + $Hesap }
+if ($env:CLAUDE_CONFIG_DIR) { $Hesap = Split-Path $env:CLAUDE_CONFIG_DIR -Leaf; if ($Hesap -eq '.claude-glm') { $Hesap = 'GLM' }; $HesapEk = '-' + $Hesap }
 
 # Limit bilgisini kaydet: limit dolunca "devam" hook'u sifirlanma zamanini buradan okur
 if ($j.rate_limits) {

@@ -446,7 +446,7 @@ jobs:
       - name: Claude terminal sekmeleri (Windows Terminal profili)
         shell: powershell
         run: |
-          .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "claude-sekmeler"
+          .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "claude-sekmeler,glm-pencere"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $hata = @()
           $f = "$env:LOCALAPPDATA\Microsoft\Windows Terminal\Fragments\RepoKurulum\claude.json"
@@ -463,10 +463,20 @@ jobs:
           $c = & cmd /c "`"$env:USERPROFILE\.local\bin\ClaudeAc.bat`" `"$env:USERPROFILE`" yeni is-hesabi" 2>&1 | Out-String
           Write-Host $c
           if ($c -notmatch 'KURU CALISMA: claude' -or $c -notmatch 'is-hesabi') { $hata += 'sekme ClaudeAc akisi calismadi' }
-          $g = & cmd /c "`"$env:USERPROFILE\.local\bin\ClaudeAc.bat`" `"$env:USERPROFILE`" yeni glm" 2>&1 | Out-String
+          $ga = "$env:USERPROFILE\.claude\repokurulum-glm-ac.ps1"
+          $g = & powershell -NoProfile -ExecutionPolicy Bypass -File $ga -Klasor $env:USERPROFILE -Mod yeni -Model glm-5.4 -Efor high -Kuru 2>&1 | Out-String
           Write-Host $g
-          if ($g -notmatch 'KURU CALISMA: glm-kod') { $hata += 'GLM sekmesi glm-kod ile acilmadi' }
-          if (-not (Test-Path "$env:USERPROFILE\.claude\repokurulum-glm-ayar.json")) { $hata += 'GLM ayar dosyasi yok' }
+          if ($g -notmatch 'KURU CALISMA: glm-kod\s+MODEL=glm-5.4 EFOR=high' -or $g -notmatch '\.claude-glm') { $hata += 'GLM penceresi baslatici calismadi' }
+          $gs = Get-Content "$env:USERPROFILE\.claude-glm\settings.json" -Raw | ConvertFrom-Json
+          if ($gs.effortLevel -ne 'high') { $hata += 'GLM efor ayari yazilmadi' }
+          if (@($gs.permissions.deny) -notcontains 'WebSearch') { $hata += 'GLM WebSearch kapatilmadi' }
+          if ($gs.PSObject.Properties['model']) { $hata += 'GLM ayarinda Claude modeli kaldi' }
+          if (Test-Path "$env:USERPROFILE\.claude-glm\projects") { $it = Get-Item "$env:USERPROFILE\.claude-glm\projects" -Force; if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { $hata += 'GLM konusma gecmisi Claude ile ortak' } }
+          foreach ($k in 'skills','agents','plugins') { if (-not (Test-Path "$env:USERPROFILE\.claude-glm\$k")) { $hata += "GLM ortak klasor yok: $k" } }
+          $m = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $ga -Modeller)
+          Write-Host ('modeller: ' + ($m -join ', '))
+          if ($m.Count -lt 1) { $hata += 'GLM model listesi bos' }
+          if (-not (Test-Path ([Environment]::GetFolderPath('Desktop') + '\GLM.lnk'))) { $hata += 'masaustu GLM kisayolu yok' }
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
           Write-Host 'OK'
 
