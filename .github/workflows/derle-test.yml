@@ -463,6 +463,7 @@ jobs:
           $c = & cmd /c "`"$env:USERPROFILE\.local\bin\ClaudeAc.bat`" `"$env:USERPROFILE`" yeni is-hesabi" 2>&1 | Out-String
           Write-Host $c
           if ($c -notmatch 'KURU CALISMA: claude' -or $c -notmatch 'is-hesabi') { $hata += 'sekme ClaudeAc akisi calismadi' }
+          $env:ZAI_API_KEY = 'test-anahtar'
           $ga = "$env:USERPROFILE\.claude\repokurulum-glm-ac.ps1"
           $g = & powershell -NoProfile -ExecutionPolicy Bypass -File $ga -Klasor $env:USERPROFILE -Mod yeni -Model glm-5.4 -Efor high -Kuru 2>&1 | Out-String
           Write-Host $g
