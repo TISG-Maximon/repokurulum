@@ -1,5 +1,5 @@
 {
-  "surum": "1.17.0",
+  "surum": "1.18.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -296,6 +296,46 @@
       "guncelleme": {
         "tur": "winget",
         "id": "Gyan.FFmpeg.Essentials"
+      }
+    },
+    {
+      "id": "windows-terminal",
+      "ad": "Windows Terminal (sekmeli terminal)",
+      "kategori": "1. Temel araclar",
+      "lisans": "MIT",
+      "repo": "https://github.com/microsoft/terminal",
+      "aciklama": "Sekmeli terminal; Windows 11'de hazir gelir, Windows 10'da kurulur",
+      "varsayilan": false,
+      "kontrol": {
+        "komut": "wt"
+      },
+      "kur": [
+        [
+          {
+            "tur": "winget",
+            "id": "Microsoft.WindowsTerminal"
+          }
+        ]
+      ],
+      "kurallar": [
+        {
+          "ihtiyac": "is-akisi",
+          "oncelik": 5,
+          "arac": "Windows Terminal",
+          "metin": "Claude'u sekmelerde çalıştırmak için terminal.",
+          "ne_zaman": [
+            "Kullanıcı birden çok Claude konuşmasını sekmelerde açmak istiyor"
+          ],
+          "ne_zaman_degil": [],
+          "nasil": [
+            "Yeni sekme: Ctrl+Shift+T ya da + düğmesi; profil menüsü: + yanındaki ok"
+          ],
+          "dogrula": "Sekme açılınca Claude başlamalı."
+        }
+      ],
+      "guncelleme": {
+        "tur": "winget",
+        "id": "Microsoft.WindowsTerminal"
       }
     },
     {
@@ -2325,6 +2365,74 @@
             "Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır"
           ],
           "dogrula": "Durum satırının başında [hesap-adı] görünmeli; /status ile giriş yapılan hesabı kontrol et."
+        }
+      ]
+    },
+    {
+      "id": "claude-sekmeler",
+      "ad": "Claude terminal sekmeleri (her yeni sekme = yeni konusma)",
+      "kategori": "6. Claude ayarlari",
+      "lisans": "-",
+      "repo": "",
+      "aciklama": "Windows Terminal'e 'Claude' profili ekler ve varsayilan yapar: her yeni sekme son klasor ve hesapta yeni bir Claude konusmasi acar. Menude 'Claude (klasor sec)' ve hesap basina profiller",
+      "varsayilan": true,
+      "gerekir": [
+        "claude",
+        "claude-hesaplar"
+      ],
+      "kontrol": {
+        "dosya": [
+          "%LOCALAPPDATA%\\Microsoft\\Windows Terminal\\Fragments\\RepoKurulum\\claude.json"
+        ]
+      },
+      "kur": [
+        [
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/claude-sekme.cmd",
+            "hedef": "%USERPROFILE%\\.local\\bin\\claude-sekme.cmd"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "ClaudeAc.bat",
+            "hedef": "%USERPROFILE%\\.local\\bin\\ClaudeAc.bat"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-terminal.ps1",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-terminal.ps1"
+          },
+          {
+            "tur": "calistir",
+            "dosya": "powershell.exe",
+            "argumanlar": [
+              "-NoProfile",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-File",
+              "%USERPROFILE%\\.claude\\repokurulum-terminal.ps1",
+              "-Varsayilan"
+            ],
+            "ciktiyi_goster": true
+          }
+        ]
+      ],
+      "kurulum_notu": "Windows Terminal'i ac: her yeni sekme (Ctrl+Shift+T veya +) Claude ile acilir, her sekme ayri konusma. Baska klasor: + yanindaki ok > 'Claude (klasor sec)'. Hesap: 'Claude - <hesap>' profilleri.",
+      "kurallar": [
+        {
+          "ihtiyac": "is-akisi",
+          "oncelik": 4,
+          "arac": "Claude sekmeleri",
+          "metin": "Birden çok Claude konuşmasını Windows Terminal sekmelerinde paralel yürütmek.",
+          "ne_zaman": [
+            "Kullanıcı aynı anda birden çok konuşma/iş istiyor"
+          ],
+          "ne_zaman_degil": [],
+          "nasil": [
+            "Yeni sekme = yeni konuşma (son klasör ve hesapta)",
+            "Farklı klasör: '+' yanındaki ok > 'Claude (klasör seç)'; farklı hesap: 'Claude - <hesap>'"
+          ],
+          "dogrula": "Sekme başlığında 'Claude - <hesap>' görünmeli."
         }
       ]
     },

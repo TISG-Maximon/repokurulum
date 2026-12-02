@@ -443,6 +443,28 @@ jobs:
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
           Write-Host 'OK'
 
+      - name: Claude terminal sekmeleri (Windows Terminal profili)
+        shell: powershell
+        run: |
+          .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "claude-sekmeler"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $hata = @()
+          $f = "$env:LOCALAPPDATA\Microsoft\Windows Terminal\Fragments\RepoKurulum\claude.json"
+          if (-not (Test-Path $f)) { $hata += 'Windows Terminal profil dosyasi yok' } else {
+            $j = Get-Content $f -Raw | ConvertFrom-Json
+            $adlar = @($j.profiles | ForEach-Object { $_.name })
+            Write-Host ($adlar -join ', ')
+            foreach ($a in 'Claude','Claude (klasor sec)','Claude - ana','Claude - is-hesabi') { if ($adlar -notcontains $a) { $hata += "profil yok: $a" } }
+            if (@($j.profiles | Where-Object { $_.guid -notmatch '^\{[0-9a-f-]{36}\}$' }).Count) { $hata += 'gecersiz guid' }
+          }
+          foreach ($d in 'claude-sekme.cmd','ClaudeAc.bat') { if (-not (Test-Path "$env:USERPROFILE\.local\bin\$d")) { $hata += "eksik: $d" } }
+          $env:CLAUDEAC_KURU = '1'
+          $c = & cmd /c "`"$env:USERPROFILE\.local\bin\claude-sekme.cmd`" is-hesabi" 2>&1 | Out-String
+          Write-Host $c
+          if ($c -notmatch 'KURU CALISMA: claude HESAP=is-hesabi') { $hata += 'claude-sekme calismadi' }
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+
       - name: ClaudeAc.bat (kuru calisma)
         shell: cmd
         run: |

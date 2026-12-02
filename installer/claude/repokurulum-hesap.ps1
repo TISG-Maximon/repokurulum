@@ -63,4 +63,9 @@ if (Test-Path -LiteralPath $anaJson) {
     }
 }
 
+$terminal = Join-Path $Ana 'repokurulum-terminal.ps1'
+if ((Test-Path -LiteralPath $terminal) -and -not (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA ('Microsoft\Windows Terminal\Fragments\RepoKurulum\.' + $ad)))) {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $terminal | Out-Null
+    New-Item -ItemType File -Force -Path (Join-Path $env:LOCALAPPDATA ('Microsoft\Windows Terminal\Fragments\RepoKurulum\.' + $ad)) | Out-Null
+}
 Write-Output $Profil
