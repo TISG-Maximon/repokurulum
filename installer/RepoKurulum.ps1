@@ -1072,7 +1072,7 @@ $btnYenile   = New-Dugme 'Durumu Yenile'
 $btnGuncel   = New-Dugme 'Guncellemeleri Kontrol Et' 170
 $btnVars     = New-Dugme 'Varsayilanlari Sec'
 $btnHic      = New-Dugme 'Secimi Temizle' 110
-$btnClaude   = New-Dugme "Claude'u Ac (klasor sec)" 170
+$btnClaude   = New-Dugme "Claude'u Ac (yeni sekme)" 170
 $btnLog      = New-Dugme 'Log Klasoru' 100
 $btnKural    = New-Dugme 'Kurallari Kopyala' 140
 $chkZorla    = New-Object System.Windows.Forms.CheckBox
@@ -1105,7 +1105,11 @@ $btnClaude.add_Click({
     if (-not (Test-Komut 'claude')) { [System.Windows.Forms.MessageBox]::Show('Claude Code henuz kurulu degil.') | Out-Null; return }
     # Klasoru kullanici secsin: ClaudeAc.bat (son klasor / klasor sec / yeni-devam-eski konusma)
     $bat = Join-Path $script:Kok 'ClaudeAc.bat'
-    if (Test-Path -LiteralPath $bat) {
+    $wt = (Get-Command wt.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if (-not $wt) { $aday = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\wt.exe'; if (Test-Path -LiteralPath $aday) { $wt = $aday } }
+    if ((Test-Path -LiteralPath $bat) -and $wt) {
+        Start-Process $wt -ArgumentList @('-w', '0', 'new-tab', '--title', 'Claude', '-d', ('"' + $env:USERPROFILE + '"'), 'cmd', '/k', ('"' + $bat + '"'))
+    } elseif (Test-Path -LiteralPath $bat) {
         Start-Process $env:ComSpec -ArgumentList '/c', ('"' + $bat + '"') -WorkingDirectory $env:USERPROFILE
     } else {
         Start-Process $env:ComSpec -ArgumentList '/k', 'claude' -WorkingDirectory $env:USERPROFILE
@@ -1138,8 +1142,8 @@ $btnKur.add_Click({
         Update-UstGrup
     }
     if ($script:Hatalar -eq 0) {
-        Write-Log "TAMAMLANDI. Simdi 'Claude'u Ac (klasor sec)' ile klasorunu sec, giris yap ve /mcp yaz." 'OK'
-        [System.Windows.Forms.MessageBox]::Show("Kurulum tamamlandi.`r`n`r`nSonraki adim: 'Claude'u Ac (klasor sec)' dugmesine bas, calisacagin klasoru sec; ilk acilista tarayicida giris yap, sonra /mcp yaz.", 'Repo Kurulum') | Out-Null
+        Write-Log "TAMAMLANDI. Simdi 'Claude'u Ac (yeni sekme)' ile klasorunu sec, giris yap ve /mcp yaz." 'OK'
+        [System.Windows.Forms.MessageBox]::Show("Kurulum tamamlandi.`r`n`r`nSonraki adim: 'Claude'u Ac (yeni sekme)' dugmesine bas, calisacagin klasoru sec; ilk acilista tarayicida giris yap, sonra /mcp yaz.", 'Repo Kurulum') | Out-Null
     } else {
         Write-Log "$($script:Hatalar) bilesen kurulamadi. Log: $LogFile" 'HATA'
         [System.Windows.Forms.MessageBox]::Show("$($script:Hatalar) bilesen kurulamadi.`r`nLog: $LogFile`r`n`r`nInternet/proxy'yi kontrol edip tekrar 'Secilenleri Kur'a basabilirsin.", 'Repo Kurulum') | Out-Null
