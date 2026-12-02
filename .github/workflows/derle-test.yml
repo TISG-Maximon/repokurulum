@@ -387,7 +387,7 @@ jobs:
           Get-Content $tl | Write-Host
           exit 0
 
-      - name: Kesinti korumasi (yerel kayit, tekrar isteği kayittan verme, baglanti gelince devam)
+      - name: Kesinti korumasi (yerel kayit, tekrar istegi kayittan verme, baglanti gelince devam)
         shell: powershell
         run: |
           .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "kesinti-korumasi"
@@ -414,8 +414,8 @@ jobs:
           if ($c2.Trim()) { $hata += '[yenile] kayit atlanmadi' }
           $env:REPOKURULUM_BAGLANTI_TEST = '1'
           $ErrorActionPreference = 'Continue'
-          $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$md\repokurulum-baglanti-devam.ps1" -RedirectStandardInput "$env:RUNNER_TEMP\sf.json" -RedirectStandardError "$env:RUNNER_TEMP\sf.err" -NoNewWindow -PassThru -Wait -ErrorAction SilentlyContinue 2>$null
-          if (-not $p) { '{"session_id":"t2","error":"server_error","error_details":"fetch failed"}' | Set-Content "$env:RUNNER_TEMP\sf.json" -Encoding ASCII; $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$md\repokurulum-baglanti-devam.ps1" -RedirectStandardInput "$env:RUNNER_TEMP\sf.json" -RedirectStandardError "$env:RUNNER_TEMP\sf.err" -NoNewWindow -PassThru -Wait }
+          '{"session_id":"t2","error":"server_error","error_details":"fetch failed"}' | Set-Content "$env:RUNNER_TEMP\sf.json" -Encoding ASCII
+          $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$md\repokurulum-baglanti-devam.ps1" -RedirectStandardInput "$env:RUNNER_TEMP\sf.json" -RedirectStandardError "$env:RUNNER_TEMP\sf.err" -RedirectStandardOutput "$env:RUNNER_TEMP\sf.out" -NoNewWindow -PassThru -Wait
           $err = Get-Content "$env:RUNNER_TEMP\sf.err" -Raw
           Write-Host "Baglanti cikis kodu: $($p.ExitCode) mesaj: $err"
           if ($p.ExitCode -ne 2 -or $err -notmatch 'KALDIGIN YERDEN') { $hata += 'baglanti-devam uyandirmadi' }
