@@ -94,6 +94,7 @@ Komut satırından da alabilirsin:
 | Bir repo baştan anlaşılacak, değerlendirilecek veya özelliği incelenecek | **repomix** |
 | Sadece belirli bir dosya, issue, PR, release gerekiyor | **github** |
 | İstek GitHub'daki bir nesneyle ilgili (issue, PR, CI, release) | **github** |
+| Birden fazla github* MCP sunucusu var ve istek belirli bir hesabın reposuyla ilgili | **github-<ad> MCP sunucuları** |
 | Birbirine bağlı 3+ karar veya birden fazla geçerli çözüm var | **sequential-thinking** |
 | Zor, sebebi belirsiz hata | **sequential-thinking** |
 | Her kod yazma, düzeltme, refactor | **karpathy ilkeleri** |
@@ -334,6 +335,7 @@ Araçları bu sırayla değerlendir: repomix > github
 
 ## GitHub işlemleri
 **Tetikleyici:** Issue, pull request, inceleme yorumu, Actions/CI sonucu veya logu, release, GitHub'da kod arama.
+Araçları bu sırayla değerlendir: github > github-<ad> MCP sunucuları
 
 ### 1. **github**
 - **Amaç:** Issue/PR okuma-oluşturma, yorum, inceleme, Actions/CI sonucu ve logları, kod arama.
@@ -341,6 +343,13 @@ Araçları bu sırayla değerlendir: repomix > github
 - **Ne zaman değil:** Yerel dosya okuma/yazma, commit, push (yerel git); Kullanıcı istemeden issue/PR/yorum oluşturmak
 - **Nasıl:** CI hatasında önce başarısız işin logunun son kısmını oku
 - **Doğrula:** Oluşturduğun/değiştirdiğin nesnenin bağlantısını kullanıcıya ver.
+
+### 2. **github-<ad> MCP sunucuları**
+- **Amaç:** Birden fazla GitHub hesabında issue/PR/CI/kod işleri.
+- **Ne zaman:** Birden fazla github* MCP sunucusu var ve istek belirli bir hesabın reposuyla ilgili
+- **Ne zaman değil:** Tek GitHub hesabı varsa (sadece `github`)
+- **Nasıl:** Repo sahibine göre doğru sunucuyu seç (`mcp__github-<ad>__...`); hangi sunucunun hangi kullanıcıya ait olduğunu bilmiyorsan her birinde `get_me` çağır ve eşleştir; Bir sunucu 404/erişim yok derse aynı isteği diğer GitHub sunucularıyla dene; Hesap ekleme/silme: kullanıcıya Repo Kurulum > 'GitHub Hesapları' ya da terminalde `github-hesap` de
+- **Doğrula:** İşlem yaptığın hesabı ve repoyu kullanıcıya açıkça yaz (örn. 'github-is: firma/repo').
 
 > Not: Yerel dosyaları okumak/yazmak ve commit/push için GitHub MCP değil yerel git ve dosya araçlarını kullan.
 

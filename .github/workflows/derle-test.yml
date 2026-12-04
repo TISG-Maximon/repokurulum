@@ -481,6 +481,19 @@ jobs:
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
           Write-Host 'OK'
 
+      - name: Birden fazla GitHub hesabi (betik, gecersiz token reddi)
+        shell: powershell
+        run: |
+          .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "github-hesaplar"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$env:USERPROFILE\.local\bin\github-hesap.cmd")) { Write-Host '::error::github-hesap.cmd yok'; exit 1 }
+          $env:GITHUB_YENI_TOKEN = 'gecersiz_token_12345'
+          $c = & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.claude\repokurulum-github.ps1" -Ekle deneme 2>&1 | Out-String
+          Write-Host $c
+          if ($LASTEXITCODE -eq 0 -or $c -notmatch 'Token gecersiz') { Write-Host '::error::gecersiz token reddedilmedi'; exit 1 }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.claude\repokurulum-github.ps1" -Liste
+          exit 0
+
       - name: ClaudeAc.bat (kuru calisma)
         shell: cmd
         run: |

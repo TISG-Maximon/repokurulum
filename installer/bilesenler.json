@@ -1,5 +1,5 @@
 {
-  "surum": "1.20.0",
+  "surum": "1.21.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -1037,6 +1037,58 @@
             "CI hatasında önce başarısız işin logunun son kısmını oku"
           ],
           "dogrula": "Oluşturduğun/değiştirdiğin nesnenin bağlantısını kullanıcıya ver."
+        }
+      ]
+    },
+    {
+      "id": "github-hesaplar",
+      "ad": "Birden fazla GitHub hesabi (github-hesap)",
+      "kategori": "4. Kod ve repo",
+      "lisans": "MIT",
+      "repo": "https://github.com/github/github-mcp-server",
+      "aciklama": "Her GitHub hesabini ayri MCP sunucusu olarak ekler (github-<ad>); Claude, Claude hesaplari ve GLM hepsini ayni anda gorur. Ekle/sil: Repo Kurulum > 'GitHub Hesaplari' ya da terminalde github-hesap",
+      "varsayilan": false,
+      "gerekir": [
+        "claude"
+      ],
+      "kontrol": {
+        "dosya": [
+          "%USERPROFILE%\\.local\\bin\\github-hesap.cmd"
+        ]
+      },
+      "kur": [
+        [
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-github.ps1",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-github.ps1"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/github-hesap.cmd",
+            "hedef": "%USERPROFILE%\\.local\\bin\\github-hesap.cmd"
+          }
+        ]
+      ],
+      "kurulum_notu": "GitHub hesabi eklemek: Repo Kurulum > 'GitHub Hesaplari' dugmesi ya da terminalde 'github-hesap'. Her hesap icin ayri token (Fine-grained). Acik Claude pencerelerini yeniden ac.",
+      "kurallar": [
+        {
+          "ihtiyac": "github",
+          "oncelik": 1,
+          "arac": "github-<ad> MCP sunucuları",
+          "metin": "Birden fazla GitHub hesabında issue/PR/CI/kod işleri.",
+          "ne_zaman": [
+            "Birden fazla github* MCP sunucusu var ve istek belirli bir hesabın reposuyla ilgili"
+          ],
+          "ne_zaman_degil": [
+            "Tek GitHub hesabı varsa (sadece `github`)"
+          ],
+          "nasil": [
+            "Repo sahibine göre doğru sunucuyu seç (`mcp__github-<ad>__...`); hangi sunucunun hangi kullanıcıya ait olduğunu bilmiyorsan her birinde `get_me` çağır ve eşleştir",
+            "Bir sunucu 404/erişim yok derse aynı isteği diğer GitHub sunucularıyla dene",
+            "Hesap ekleme/silme: kullanıcıya Repo Kurulum > 'GitHub Hesapları' ya da terminalde `github-hesap` de"
+          ],
+          "dogrula": "İşlem yaptığın hesabı ve repoyu kullanıcıya açıkça yaz (örn. 'github-is: firma/repo')."
         }
       ]
     },
