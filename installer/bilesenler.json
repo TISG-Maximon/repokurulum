@@ -986,7 +986,8 @@
       "gizli": [
         {
           "ad": "GITHUB_PAT",
-          "url": "https://github.com/settings/personal-access-tokens"
+          "url": "https://github.com/settings/personal-access-tokens",
+          "aciklama": "Token olustururken (Fine-grained) su izinleri sec:\n  Repository access: All repositories (ya da Claude'un kullanacagi repolar)\n  Actions: Read-only          Commit statuses: Read-only\n  Contents: Read and write    Issues: Read and write\n  Pull requests: Read and write    Workflows: Read and write\n  Metadata: Read-only (zorunlu, kendiliginden gelir)\n  Expiration: istedigin sure (dolunca buradan yeni token ile Guncelle)"
         }
       ],
       "kontrol": {

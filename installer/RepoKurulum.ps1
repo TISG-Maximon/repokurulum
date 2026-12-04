@@ -213,17 +213,27 @@ function Request-Gizli($Gizli, [string]$BilesenAdi) {
     $link.Text = $Gizli.url
     $link.SetBounds(12, 50, 480, 20)
     $link.add_LinkClicked({ param($s, $e) Start-Process $s.Text })
+    $ekY = 0
+    if ($Gizli.aciklama) {
+        $ac = New-Object System.Windows.Forms.TextBox
+        $ac.Multiline = $true; $ac.ReadOnly = $true; $ac.Font = New-Object System.Drawing.Font('Consolas', 9)
+        $ac.Text = ([string]$Gizli.aciklama).Replace("`n", "`r`n")
+        $ac.SetBounds(12, 76, 480, 120)
+        $f.Controls.Add($ac)
+        $ekY = 128
+        $f.Height += $ekY
+    }
     $t = New-Object System.Windows.Forms.TextBox
-    $t.SetBounds(12, 76, 480, 24)
+    $t.SetBounds(12, 76 + $ekY, 480, 24)
     $t.UseSystemPasswordChar = $true
     $c = New-Object System.Windows.Forms.CheckBox
     $c.Text = 'Kullanici ortam degiskeni olarak kalici kaydet'
     $c.Checked = $true
-    $c.SetBounds(12, 106, 480, 22)
+    $c.SetBounds(12, 106 + $ekY, 480, 22)
     $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = 'Tamam'; $ok.DialogResult = 'OK'; $ok.SetBounds(316, 140, 85, 28)
+    $ok.Text = 'Tamam'; $ok.DialogResult = 'OK'; $ok.SetBounds(316, 140 + $ekY, 85, 28)
     $iptal = New-Object System.Windows.Forms.Button
-    $iptal.Text = 'Atla'; $iptal.DialogResult = 'Cancel'; $iptal.SetBounds(407, 140, 85, 28)
+    $iptal.Text = 'Atla'; $iptal.DialogResult = 'Cancel'; $iptal.SetBounds(407, 140 + $ekY, 85, 28)
     $f.Controls.AddRange(@($l, $link, $t, $c, $ok, $iptal))
     $f.AcceptButton = $ok; $f.CancelButton = $iptal
     $sonuc = $f.ShowDialog()

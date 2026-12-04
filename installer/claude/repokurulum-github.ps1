@@ -68,7 +68,7 @@ if ($Ekle) {
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $f = New-Object System.Windows.Forms.Form
 $f.Text = 'GitHub hesaplari (Claude birden fazla GitHub gorur)'
-$f.Size = New-Object System.Drawing.Size(620, 470)
+$f.Size = New-Object System.Drawing.Size(620, 600)
 $f.StartPosition = 'CenterScreen'; $f.TopMost = $true
 $f.Font = New-Object System.Drawing.Font('Segoe UI', 9)
 $bilgi = New-Object System.Windows.Forms.Label
@@ -84,10 +84,19 @@ $e2 = New-Object System.Windows.Forms.Label; $e2.Text = 'Token:'; $e2.SetBounds(
 $tTok = New-Object System.Windows.Forms.TextBox; $tTok.SetBounds(235, 262, 357, 24); $tTok.UseSystemPasswordChar = $true
 $link = New-Object System.Windows.Forms.LinkLabel; $link.Text = 'https://github.com/settings/personal-access-tokens'; $link.SetBounds(235, 290, 357, 20)
 $link.add_LinkClicked({ Start-Process 'https://github.com/settings/personal-access-tokens' })
-$bEkle = New-Object System.Windows.Forms.Button; $bEkle.Text = 'Ekle / Guncelle'; $bEkle.SetBounds(235, 318, 130, 30)
-$bSil = New-Object System.Windows.Forms.Button; $bSil.Text = 'Secileni Sil'; $bSil.SetBounds(372, 318, 110, 30)
-$bKapat = New-Object System.Windows.Forms.Button; $bKapat.Text = 'Kapat'; $bKapat.SetBounds(489, 318, 103, 30); $bKapat.DialogResult = 'Cancel'
-$durum = New-Object System.Windows.Forms.Label; $durum.SetBounds(12, 360, 580, 50)
+$izin = New-Object System.Windows.Forms.TextBox; $izin.Multiline = $true; $izin.ReadOnly = $true; $izin.SetBounds(12, 314, 580, 120)
+$izin.Font = New-Object System.Drawing.Font('Consolas', 9)
+$izin.Text = "Token olustururken (Fine-grained) su izinleri sec:
+  Repository access: All repositories (ya da Claude'un kullanacagi repolar)
+  Actions: Read-only          Commit statuses: Read-only
+  Contents: Read and write    Issues: Read and write
+  Pull requests: Read and write    Workflows: Read and write
+  Metadata: Read-only (zorunlu, kendiliginden gelir)
+  Expiration: istedigin sure (dolunca buradan yeni token ile Guncelle)"
+$bEkle = New-Object System.Windows.Forms.Button; $bEkle.Text = 'Ekle / Guncelle'; $bEkle.SetBounds(235, 444, 130, 30)
+$bSil = New-Object System.Windows.Forms.Button; $bSil.Text = 'Secileni Sil'; $bSil.SetBounds(372, 444, 110, 30)
+$bKapat = New-Object System.Windows.Forms.Button; $bKapat.Text = 'Kapat'; $bKapat.SetBounds(489, 444, 103, 30); $bKapat.DialogResult = 'Cancel'
+$durum = New-Object System.Windows.Forms.Label; $durum.SetBounds(12, 484, 580, 60)
 function Update-Liste {
     $lv.Items.Clear()
     foreach ($h in (Get-Hesaplar)) { $it = New-Object System.Windows.Forms.ListViewItem($h.Ad); [void]$it.SubItems.Add($h.Kullanici); [void]$lv.Items.Add($it) }
@@ -105,7 +114,7 @@ $bSil.add_Click({
     $durum.Text = Remove-Hesap $lv.SelectedItems[0].Text
     Update-Liste
 })
-$f.Controls.AddRange(@($bilgi, $lv, $e1, $tAd, $e2, $tTok, $link, $bEkle, $bSil, $bKapat, $durum))
+$f.Controls.AddRange(@($bilgi, $lv, $e1, $tAd, $e2, $tTok, $link, $izin, $bEkle, $bSil, $bKapat, $durum))
 $f.CancelButton = $bKapat
 Update-Liste
 [void]$f.ShowDialog()
