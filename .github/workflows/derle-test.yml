@@ -518,6 +518,143 @@ jobs:
           type ca2.txt
           exit /b 0
 
+      - name: Son pencereleri hatirla (kayit, liste, geri acma, baslangic sorusu)
+        shell: powershell
+        timeout-minutes: 10
+        run: |
+          $ErrorActionPreference = 'Continue'
+          .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "oturum-hatirla"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $hata = @()
+          $ob = "$env:USERPROFILE\.claude\repokurulum-oturum.ps1"
+          foreach ($d in $ob, "$env:USERPROFILE\.claude\repokurulum-oturum.vbs", "$env:USERPROFILE\.local\bin\claude-geri.cmd") { if (-not (Test-Path $d)) { $hata += "eksik: $d" } }
+          $st = Get-Content "$env:USERPROFILE\.claude\settings.json" -Raw | ConvertFrom-Json
+          $hb = @($st.hooks.SessionStart | ForEach-Object { $_.hooks } | Where-Object { $_.command -like '*repokurulum-oturum*' })
+          $he = @($st.hooks.SessionEnd | ForEach-Object { $_.hooks } | Where-Object { $_.command -like '*repokurulum-oturum*' })
+          if ($hb.Count -ne 1 -or $hb[0].async -ne $true -or $hb[0].command -notmatch '-Mod Basla') { $hata += 'SessionStart hook yok ya da async degil' }
+          if ($he.Count -ne 1 -or [int]$he[0].timeout -lt 5 -or $he[0].command -notmatch '-Mod Bitir') { $hata += 'SessionEnd hook yok ya da sure kisa' }
+          $lnk = [Environment]::GetFolderPath('Startup') + '\RepoKurulum Son Pencereler.lnk'
+          if (-not (Test-Path $lnk)) { $hata += 'baslangic kisayolu yok' } elseif ((New-Object -ComObject WScript.Shell).CreateShortcut($lnk).Arguments -notlike '*repokurulum-oturum.vbs*') { $hata += 'baslangic kisayolu yanlis' }
+          $proje = Join-Path $env:RUNNER_TEMP 'proje deneme'
+          New-Item -ItemType Directory -Force -Path "$proje\.git" | Out-Null
+          [IO.File]::WriteAllText("$proje\.git\HEAD", "ref: refs/heads/ozellik`n")
+          [IO.File]::WriteAllText("$proje\.git\config", "[core]`n`tbare = false`n[remote `"origin`"]`n`turl = https://github.com/ornek/deneme-repo.git`n`tfetch = +refs/heads/*:refs/remotes/origin/*`n")
+          $enc = $proje -replace '[^a-zA-Z0-9]', '-'
+          $pd = "$env:USERPROFILE\.claude\projects\$enc"
+          $gd = "$env:USERPROFILE\.claude-glm\projects\$enc"
+          New-Item -ItemType Directory -Force -Path $pd, $gd | Out-Null
+          $pj = $proje.Replace('\', '\\')
+          $u8 = New-Object Text.UTF8Encoding($false)
+          $baslik = 'Pano ' + [char]0x00F6 + 'l' + [char]0x00E7 + [char]0x00FC + 'm raporu'
+          $i = @{}
+          foreach ($n in 1, 2, 3, 4, 5, 6, 7, 8) { $i[$n] = ('1111111' + $n + '-aaaa-4bbb-8ccc-00000000000' + $n) }
+          $t = @{}
+          foreach ($n in 1, 3, 4, 5, 6, 7, 8) { $t[$n] = "$pd\$($i[$n]).jsonl" }
+          $t[2] = "$gd\$($i[2]).jsonl"
+          $kul = { param($id, $metin, $ek) '{"type":"user","cwd":"' + $pj + '","sessionId":"' + $id + '"' + $ek + ',"message":{"role":"user","content":"' + $metin + '"},"uuid":"u-' + $id + '"}' }
+          [IO.File]::WriteAllLines($t[1], [string[]]@((& $kul $i[1] 'Pano raporunu hazirla' ''), ('{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Tamam"}]}}'), ('{"type":"ai-title","aiTitle":"' + $baslik + '","sessionId":"' + $i[1] + '"}')), $u8)
+          [IO.File]::WriteAllLines($t[2], [string[]]@((& $kul $i[2] 'Yangin dolabi kontrol listesi' ',"gitBranch":"glm-dal"')), $u8)
+          foreach ($n in 3, 4, 5, 6, 8) { [IO.File]::WriteAllLines($t[$n], [string[]]@((& $kul $i[$n] ('Konusma ' + $n) '')), $u8) }
+          [IO.File]::WriteAllLines($t[7], [string[]]@((& $kul $i[7] 'Cikacagim' ''), ('{"type":"user","isMeta":true,"message":{"role":"user","content":"<local-command-caveat>x</local-command-caveat>"}}'), ('{"type":"user","message":{"role":"user","content":"<command-name>/exit</command-name>\n            <command-message>exit</command-message>\n            <command-args></command-args>"}}'), ('{"type":"user","message":{"role":"user","content":"<local-command-stdout>Bye!</local-command-stdout>"}}')), $u8)
+          $OutputEncoding = $u8
+          $hook = {
+            param($id, $tr, $olay, $neden)
+            $g = @{ session_id = $id; transcript_path = $tr; cwd = $proje; hook_event_name = $olay; source = 'startup' }
+            if ($neden) { $g.reason = $neden }
+            $m = 'Basla'; if ($olay -eq 'SessionEnd') { $m = 'Bitir' }
+            ($g | ConvertTo-Json -Compress) | & powershell -NoProfile -ExecutionPolicy Bypass -File $ob -Mod $m
+          }
+          $p1 = Start-Process ping.exe -ArgumentList '-n 300 127.0.0.1' -PassThru -WindowStyle Hidden
+          $p3 = Start-Process ping.exe -ArgumentList '-n 300 127.0.0.1' -PassThru -WindowStyle Hidden
+          $p6 = Start-Process cmd.exe -ArgumentList '/c echo --output-format >nul & ping -n 300 127.0.0.1 >nul' -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 1
+          $env:REPOKURULUM_OTURUM_SAHIP = [string]$p1.Id
+          & $hook $i[1] $t[1] 'SessionStart'
+          $env:REPOKURULUM_OTURUM_SAHIP = '999991'
+          $env:REPOKURULUM_GLM_SEKME = '1'; $env:GLM_MODEL = 'glm-5.4'; $env:REPOKURULUM_GLM_EFOR = 'high'; $env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\.claude-glm"
+          & $hook $i[2] $t[2] 'SessionStart'
+          $env:REPOKURULUM_GLM_SEKME = ''; $env:GLM_MODEL = ''; $env:REPOKURULUM_GLM_EFOR = ''; $env:CLAUDE_CONFIG_DIR = ''
+          $env:REPOKURULUM_OTURUM_SAHIP = [string]$p3.Id
+          & $hook $i[8] $t[8] 'SessionStart'
+          Start-Sleep -Milliseconds 300
+          & $hook $i[3] $t[3] 'SessionStart'
+          $env:REPOKURULUM_OTURUM_SAHIP = '999992'
+          & $hook $i[4] $t[4] 'SessionStart'
+          & $hook $i[4] $t[4] 'SessionEnd' 'prompt_input_exit'
+          & $hook $i[7] $t[7] 'SessionStart'
+          & $hook $i[7] $t[7] 'SessionEnd' 'other'
+          $env:REPOKURULUM_GLM = '1'
+          & $hook $i[5] $t[5] 'SessionStart'
+          $env:REPOKURULUM_GLM = ''
+          $env:REPOKURULUM_OTURUM_SAHIP = [string]$p6.Id
+          & $hook $i[6] $t[6] 'SessionStart'
+          $env:REPOKURULUM_OTURUM_SAHIP = ''
+          Stop-Process -Id $p1.Id -Force
+          Start-Sleep -Seconds 1
+          $kd = "$env:LOCALAPPDATA\RepoKurulum\oturumlar"
+          Get-ChildItem $kd | ForEach-Object { Write-Host $_.Name }
+          foreach ($n in 1, 2, 3, 4, 7, 8) { if (-not (Test-Path "$kd\$($i[$n]).json")) { $hata += "kayit yok: c$n" } }
+          if (Test-Path "$kd\$($i[5]).json") { $hata += 'GLM alt ajani (REPOKURULUM_GLM=1) kaydedildi' }
+          if (Test-Path "$kd\$($i[6]).json") { $hata += 'basliksiz (-p / --output-format) calisma kaydedildi' }
+          $k2 = Get-Content "$kd\$($i[2]).json" -Raw | ConvertFrom-Json
+          if ($k2.tur -ne 'glm' -or $k2.model -ne 'glm-5.4' -or $k2.efor -ne 'high') { $hata += "GLM kaydi yanlis: $($k2 | ConvertTo-Json -Compress)" }
+          $k1 = Get-Content "$kd\$($i[1]).json" -Raw | ConvertFrom-Json
+          if ($k1.tur -ne 'claude' -or $k1.hesap -ne 'ana' -or [long]$k1.sahip_bas -le 0 -or [int]$k1.sahip -ne $p1.Id) { $hata += "Claude kaydi yanlis: $($k1 | ConvertTo-Json -Compress)" }
+          $l = @(& $ob -Liste)
+          $l | ForEach-Object { Write-Host $_ }
+          $sat = @{}
+          foreach ($n in 1, 2, 3, 4, 7, 8) { $sat[$n] = [string]($l | Where-Object { $_ -like ('* ' + $i[$n] + ' *') } | Select-Object -First 1) }
+          if ($sat[1] -notlike ('ACILABILIR `* ' + $i[1] + ' `[Claude ana`] ' + $baslik + ' | ' + $proje + ' | ornek/deneme-repo @ ozellik | *')) { $hata += "c1 satiri yanlis: $($sat[1])" }
+          if ($sat[2] -notlike ('ACILABILIR `* ' + $i[2] + ' `[GLM glm-5.4`] Yangin dolabi kontrol listesi | ' + $proje + ' | ornek/deneme-repo @ glm-dal | *')) { $hata += "c2 satiri yanlis: $($sat[2])" }
+          if ($sat[3] -notlike ('ACIK       - ' + $i[3] + ' *')) { $hata += "c3 acik gorunmeli: $($sat[3])" }
+          if ($sat[8] -notlike ('KAPALI     - ' + $i[8] + ' *')) { $hata += "c8 (ayni surecin eski konusmasi) kapali gorunmeli: $($sat[8])" }
+          if ($sat[4] -notlike ('KAPALI     - ' + $i[4] + ' *')) { $hata += "c4 (/exit ile kapatilan) kapali gorunmeli: $($sat[4])" }
+          if ($sat[7] -notlike ('KAPALI     - ' + $i[7] + ' *')) { $hata += "c7 (transkriptte /exit) kapali gorunmeli: $($sat[7])" }
+          if ([int](@(& $ob -Sayi) | Select-Object -Last 1) -ne 2) { $hata += 'Sayi 2 olmali' }
+          $env:CLAUDEAC_KURU = '1'
+          $a = @(& $ob -Ac son)
+          $a | ForEach-Object { Write-Host $_ }
+          $ac = [string]($a | Where-Object { $_ -like 'KURU CALISMA: wt -w claude *' } | Select-Object -First 1)
+          $ag = [string]($a | Where-Object { $_ -like 'KURU CALISMA: wt -w glm *' } | Select-Object -First 1)
+          if ($ac -notlike ('KURU CALISMA: wt -w claude new-tab --title "Claude: ' + $baslik + '" --tabColor #D97757 powershell.exe -NoExit -NoProfile -ExecutionPolicy Bypass -EncodedCommand *')) { $hata += "Claude sekmesi yanlis: $ac" }
+          if ($ac -like '* ; new-tab *') { $hata += 'Claude penceresinde fazla sekme var' }
+          if ($ag -notlike 'KURU CALISMA: wt -w glm new-tab --title "GLM: Yangin dolabi kontrol listesi" --tabColor #2563EB *') { $hata += "GLM sekmesi yanlis: $ag" }
+          $kod = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String(($ac -split ' ')[-1]))
+          Write-Host "sekme komutu: $kod"
+          if ($kod -notlike ("*repokurulum-oturum.ps1') -Devam '" + $i[1] + "'")) { $hata += "sekme komutu yanlis: $kod" }
+          $d1 = & powershell -NoProfile -ExecutionPolicy Bypass -File $ob -Devam $i[1] | Out-String
+          Write-Host $d1
+          if ($d1 -notmatch ('KURU CALISMA: claude --resume ' + $i[1] + ' HESAP=ana CLAUDE_CONFIG_DIR= KLASOR=' + [regex]::Escape($proje) + '\s*$')) { $hata += 'Claude konusmasi dogru acilmadi' }
+          if ($d1 -notmatch 'Repo   : ornek/deneme-repo @ ozellik') { $hata += 'repo bilgisi gosterilmedi' }
+          $env:ZAI_API_KEY = 'test-anahtar'
+          $d2 = & powershell -NoProfile -ExecutionPolicy Bypass -File $ob -Devam $i[2] | Out-String
+          Write-Host $d2
+          if ($d2 -notmatch ('KURU CALISMA: glm-kod --resume ' + $i[2] + ' MODEL=glm-5.4 EFOR=high ')) { $hata += 'GLM konusmasi dogru acilmadi' }
+          if ($d2 -notmatch ('Klasor: ' + [regex]::Escape($proje))) { $hata += 'GLM dogru klasorde acilmadi' }
+          $env:CLAUDEAC_KURU = ''
+          & $ob -Kaldir $i[1]
+          $l2 = @(& $ob -Liste)
+          if (-not ($l2 | Where-Object { $_ -like ('KAPALI     - ' + $i[1] + ' *') })) { $hata += 'Listeden Kaldir calismadi' }
+          if ([int](@(& $ob -Sayi) | Select-Object -Last 1) -ne 1) { $hata += 'Kaldirdiktan sonra Sayi 1 olmali' }
+          $env:REPOKURULUM_ARAYUZ_TEST = '1'
+          $g1 = & powershell -NoProfile -STA -ExecutionPolicy Bypass -File $ob | Out-String
+          Write-Host "pencere: $g1"
+          if ($g1 -notmatch 'OTURUM_ARAYUZ_OK 1') { $hata += "pencere acilmadi ya da liste yanlis: $g1" }
+          $b1 = & powershell -NoProfile -STA -ExecutionPolicy Bypass -File $ob -Baslangic | Out-String
+          $b2 = & powershell -NoProfile -STA -ExecutionPolicy Bypass -File $ob -Baslangic | Out-String
+          Write-Host "baslangic 1: $b1 / baslangic 2: $b2"
+          if ($b1 -notmatch 'OTURUM_ARAYUZ_OK 1') { $hata += 'acilista soru gelmedi' }
+          if ($b2 -match 'OTURUM_ARAYUZ_OK') { $hata += 'acilista ayni pencereler ikinci kez soruldu' }
+          $env:REPOKURULUM_ARAYUZ_TEST = ''
+          Stop-Process -Id $p3.Id -Force
+          Start-Sleep -Seconds 1
+          if ([int](@(& $ob -Sayi) | Select-Object -Last 1) -ne 2) { $hata += 'Kapanan acik sekme geri acilabilir olmadi' }
+          Stop-Process -Id $p6.Id -Force -ErrorAction SilentlyContinue
+          Get-Process ping -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+          exit 0
+
       - name: Arayuz acilip kapaniyor mu (pencere testi)
         shell: powershell
         timeout-minutes: 5
@@ -527,6 +664,7 @@ jobs:
           $log = Get-ChildItem "$env:LOCALAPPDATA\RepoKurulum\logs\*.log" | Sort-Object LastWriteTime | Select-Object -Last 1
           Get-Content $log.FullName | Write-Host
           if (-not (Select-String -Path $log.FullName -Pattern 'ARAYUZ_OK' -Quiet)) { Write-Host '::error::Arayuz acilmadi'; exit 1 }
+          if (-not (Select-String -Path $log.FullName -Pattern 'Son Pencereleri Ac \(\d+\)' -Quiet)) { Write-Host '::error::Son Pencereleri Ac sayisi gosterilmedi'; exit 1 }
           if (Select-String -Path $log.FullName -Pattern 'Beklenmeyen hata|\[HATA\]' -Quiet) { Write-Host '::error::Arayuzde hata'; exit 1 }
 
       - name: Tek satirlik baslatma (bootstrap) - bu commit ile, bosluklu kullanici yolu

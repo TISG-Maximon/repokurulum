@@ -1084,6 +1084,7 @@ $durum.Text = '  Hazir'
 
 $panel = New-Object System.Windows.Forms.FlowLayoutPanel
 $panel.Dock = 'Bottom'; $panel.Height = 84; $panel.Padding = New-Object System.Windows.Forms.Padding(6)
+$panel.AutoSize = $true; $panel.AutoSizeMode = 'GrowAndShrink'
 
 function New-Dugme([string]$Metin, [int]$Genislik = 140) {
     $d = New-Object System.Windows.Forms.Button
@@ -1099,6 +1100,7 @@ $btnGuncel   = New-Dugme 'Guncellemeleri Kontrol Et' 170
 $btnVars     = New-Dugme 'Varsayilanlari Sec'
 $btnHic      = New-Dugme 'Secimi Temizle' 110
 $btnClaude   = New-Dugme "Claude'u Ac (yeni sekme)" 170
+$btnGeri     = New-Dugme 'Son Pencereleri Ac' 170
 $btnLog      = New-Dugme 'Log Klasoru' 100
 $btnKural    = New-Dugme 'Kurallari Kopyala' 140
 $btnGithub   = New-Dugme 'GitHub Hesaplari' 130
@@ -1149,6 +1151,29 @@ $btnClaude.add_Click({
     }
 })
 
+$script:OturumBetik = Join-Path $env:USERPROFILE '.claude\repokurulum-oturum.ps1'
+function Update-GeriSayi {
+    if (-not (Test-Path -LiteralPath $script:OturumBetik)) { return }
+    $n = 0
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = 'powershell.exe'
+        $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $script:OturumBetik + '" -Sayi'
+        $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true
+        $sp = [System.Diagnostics.Process]::Start($psi)
+        $cikti = $sp.StandardOutput.ReadToEnd()
+        [void]$sp.WaitForExit(15000)
+        $m = [regex]::Match($cikti, '(\d+)\s*$')
+        if ($m.Success) { $n = [int]$m.Groups[1].Value }
+    } catch { $n = 0 }
+    if ($n -gt 0) { $btnGeri.Text = "Son Pencereleri Ac ($n)"; $btnGeri.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold) }
+    else { $btnGeri.Text = 'Son Pencereleri Ac'; $btnGeri.Font = $btnLog.Font }
+}
+$btnGeri.add_Click({
+    if (-not (Test-Path -LiteralPath $script:OturumBetik)) { [System.Windows.Forms.MessageBox]::Show("Once 'Son pencereleri hatirla' bilesenini kur (Claude sekmesi > 6. Claude ayarlari).`r`n`r`nKurulumdan sonra acilan her Claude/GLM sekmesi kaydedilir; kapanirsa buradan ayni konusmayla geri acilir.", 'Son Pencereleri Ac') | Out-Null; return }
+    Start-Process powershell.exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $script:OturumBetik + '"'))
+})
+
 $btnKur.add_Click({
     $idler = @(Get-Ogeler | Where-Object { $_.Checked } | ForEach-Object { [string]$_.Tag })
     if ($idler.Count -eq 0) { [System.Windows.Forms.MessageBox]::Show('Hicbir bilesen secilmedi.') | Out-Null; return }
@@ -1173,6 +1198,7 @@ $btnKur.add_Click({
         foreach ($c in $panel.Controls) { $c.Enabled = $true }
         $script:ListView.Enabled = $true; $script:ListeGlm.Enabled = $true
         Update-UstGrup
+        Update-GeriSayi
     }
     if ($script:Hatalar -eq 0) {
         Write-Log "TAMAMLANDI. Simdi 'Claude'u Ac (yeni sekme)' ile klasorunu sec, giris yap ve /mcp yaz." 'OK'
@@ -1271,6 +1297,7 @@ $form.add_Shown({
     $form.UseWaitCursor = $true
     Find-YeniBilesenler
     Update-TumDurumlar
+    Update-GeriSayi
     $form.UseWaitCursor = $false
     if ($env:REPOKURULUM_ARAYUZ_TEST -ne '1') {
         # Ag kontrolu pencere acildiktan sonra; bu sirada dugmeler kapali
@@ -1280,7 +1307,7 @@ $form.add_Shown({
         foreach ($c in $panel.Controls) { $c.Enabled = $true }
     }
     if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') {
-        Write-Log ("ARAYUZ_OK - {0} satir listelendi (GLM: {1})" -f @(Get-Ogeler).Count, $script:ListeGlm.Items.Count) 'OK'
+        Write-Log ("ARAYUZ_OK - {0} satir listelendi (GLM: {1}, dugme: {2})" -f @(Get-Ogeler).Count, $script:ListeGlm.Items.Count, $btnGeri.Text) 'OK'
         $form.Close()
     }
 })

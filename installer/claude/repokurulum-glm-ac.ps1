@@ -4,6 +4,7 @@ param(
     [string]$Mod,
     [string]$Model,
     [string]$Efor,
+    [string]$Oturum,
     [switch]$Kuru,
     [switch]$Modeller
 )
@@ -73,7 +74,7 @@ function Read-Secim([string]$Soru, [int]$Adet, [string]$Varsayilan) {
 }
 
 $a = Read-Ayar
-$liste = Get-ModelListesi $a ([bool]$Modeller)
+if ($Oturum -and @($a.modeller).Count -gt 0) { $liste = @($a.modeller) } else { $liste = Get-ModelListesi $a ([bool]$Modeller) }
 $yeni = @($liste | Where-Object { @($a.bilinen) -notcontains $_ })
 if (@($a.bilinen).Count -eq 0) { $yeni = @() }
 $a.bilinen = @(@($a.bilinen) + $liste | Sort-Object -Unique)
@@ -135,6 +136,7 @@ if (-not $Klasor -or -not (Test-Path -LiteralPath $Klasor)) { Write-Host '  Klas
 $yeniListe = @($Klasor) + @(if (Test-Path -LiteralPath $Gecmis) { Get-Content -LiteralPath $Gecmis -Encoding UTF8 | Where-Object { $_ -and $_ -ne $Klasor } }) | Select-Object -First 9
 [IO.File]::WriteAllLines($Gecmis, [string[]]$yeniListe, $Utf8)
 
+if ($Oturum) { $Mod = 'oturum' }
 if (-not $Mod) {
     Write-Host ''
     Write-Host '    [1] Yeni konusma   [2] Bu klasordeki son konusmaya devam   [3] Eski konusmalardan sec'
@@ -143,7 +145,7 @@ if (-not $Mod) {
     if (-not $Mod) { $Mod = 'yeni' }
 }
 $bayrak = @()
-if ($Mod -eq 'devam') { $bayrak = @('--continue') } elseif ($Mod -eq 'sec') { $bayrak = @('--resume') }
+if ($Mod -eq 'oturum') { $bayrak = @('--resume', $Oturum) } elseif ($Mod -eq 'devam') { $bayrak = @('--continue') } elseif ($Mod -eq 'sec') { $bayrak = @('--resume') }
 
 New-Item -ItemType Directory -Force -Path $Profil, $Ana | Out-Null
 foreach ($k in @('skills', 'agents', 'commands', 'plugins', 'output-styles')) {
@@ -191,6 +193,7 @@ if (Test-Path -LiteralPath $anaJson) {
 
 $env:CLAUDE_CONFIG_DIR = $Profil
 $env:GLM_MODEL = $Model
+$env:REPOKURULUM_GLM_EFOR = $Efor
 $env:REPOKURULUM_GLM_SEKME = '1'
 Set-Location -LiteralPath $Klasor
 try { $Host.UI.RawUI.WindowTitle = "GLM - $Model - $Klasor" } catch { }

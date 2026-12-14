@@ -106,6 +106,8 @@ Komut satırından da alabilirsin:
 | Kullanıcı başka bir hesapla çalışmak istiyor ya da bir hesabın kullanım limiti doldu ve başka hesabı var | **claude-hesap** |
 | Kullanıcı aynı anda birden çok konuşma/iş istiyor | **Claude sekmeleri** |
 | Kullanıcı birden çok Claude konuşmasını sekmelerde açmak istiyor | **Windows Terminal** |
+| Kullanıcı bilgisayar kapandıktan sonra kaldığı konuşmalara dönmek istiyor | **son pencereler (claude-geri)** |
+| Kullanıcı yanlışlıkla kapanan terminal sekmesini geri istiyor | **son pencereler (claude-geri)** |
 | "X'in benzerini/klonunu yap", rakip uygulama incelemesi + yeniden yapım | **replica-skill** |
 | "X nasıl yapılır videosu", müşteri rehberi, adım adım anlatım, kısa dikey bilgilendirme videosu | **video-seslendirme skill'i** |
 | Kullanıcı bir video verip seslendirme/altyazı/konuşma metni istiyor | **video-seslendirme skill'i** |
@@ -365,7 +367,7 @@ Araçları bu sırayla değerlendir: github > github-<ad> MCP sunucuları
 
 ## Kod yazma davranışı ve iş akışı
 **Tetikleyici:** Her kod yazma, düzeltme, refactor isteği.
-Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > kesinti koruması (iş defteri + yerel kayıt) > claude-hesap > Claude sekmeleri > Windows Terminal
+Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > kesinti koruması (iş defteri + yerel kayıt) > claude-hesap > Claude sekmeleri > Windows Terminal > son pencereler (claude-geri)
 
 ### 1. **karpathy ilkeleri**
 - **Amaç:** Her kod değişikliğinde uygulanacak 4 ilke.
@@ -405,6 +407,13 @@ Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > kesinti k
 - **Ne zaman:** Kullanıcı birden çok Claude konuşmasını sekmelerde açmak istiyor
 - **Nasıl:** Yeni sekme: Ctrl+Shift+T ya da + düğmesi; profil menüsü: + yanındaki ok
 - **Doğrula:** Sekme açılınca Claude başlamalı.
+
+### 7. **son pencereler (claude-geri)**
+- **Amaç:** Kapanan Claude/GLM pencerelerini (bilgisayar ya da pencere kapanması) aynı konuşma, klasör ve hesapla geri açmak.
+- **Ne zaman:** Kullanıcı bilgisayar kapandıktan sonra kaldığı konuşmalara dönmek istiyor; Kullanıcı yanlışlıkla kapanan terminal sekmesini geri istiyor
+- **Ne zaman değil:** Yalnızca bu klasördeki son konuşmaya devam edilecekse: ClaudeAc menüsündeki 'son konuşmaya devam' ya da `claude --continue` yeter
+- **Nasıl:** Kullanıcıya Repo Kurulum > 'Son Pencereleri Aç' düğmesini ya da terminalde `claude-geri` komutunu söyle; işaretli konuşmalar kendi klasöründe ve hesabında `--resume` ile yeni sekmelerde açılır; /exit ile kapatılan konuşmalar listede 'Kapatılanları da göster' altındadır. Pencere açmadan son kapananları geri açmak: `claude-geri -Ac son`; hangi konuşmanın hangi klasör ve repoda olduğunu görmek: `claude-geri -Liste`
+- **Doğrula:** Açılan sekmede önceki konuşmanın mesajları görünmeli; durum satırında doğru hesap ([hesap] ya da [GLM]) olmalı.
 
 ## Var olan bir uygulamaya benzer ürün yapmak
 **Tetikleyici:** "şu uygulamanın benzerini/klonunu yap", "X gibi bir uygulama", rakip analizi + yeniden yapım.

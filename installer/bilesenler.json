@@ -1,5 +1,5 @@
 {
-  "surum": "1.21.0",
+  "surum": "1.22.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -2482,6 +2482,89 @@
             "Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır)"
           ],
           "dogrula": "Sekme başlığında 'Claude - <hesap>' görünmeli."
+        }
+      ]
+    },
+    {
+      "id": "oturum-hatirla",
+      "ad": "Son pencereleri hatirla (PC kapaninca kaldigin yerden ac)",
+      "kategori": "6. Claude ayarlari",
+      "lisans": "-",
+      "repo": "",
+      "aciklama": "Her Claude ve GLM sekmesinin konusmasini, klasorunu, repo/dalini ve hesabini otomatik kaydeder. PC ya da pencere kapaninca 'Son Pencereleri Ac' ile hepsi ayni konusmadan, ayni klasorde ve hesapta geri acilir (Chrome'daki Ctrl+Shift+T gibi). Istege bagli: bilgisayar acilinca sorar",
+      "varsayilan": true,
+      "gerekir": [
+        "claude"
+      ],
+      "kontrol": {
+        "hook": {
+          "olay": "SessionStart",
+          "icerir": "repokurulum-oturum"
+        }
+      },
+      "kur": [
+        [
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-oturum.ps1",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-oturum.ps1"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-oturum.vbs",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-oturum.vbs"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/claude-geri.cmd",
+            "hedef": "%USERPROFILE%\\.local\\bin\\claude-geri.cmd"
+          },
+          {
+            "tur": "hook-ekle",
+            "olay": "SessionStart",
+            "isaret": "repokurulum-oturum",
+            "komut": "powershell -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%/.claude/repokurulum-oturum.ps1\" -Mod Basla",
+            "egik_cizgi": true,
+            "ozellikler": {
+              "async": true,
+              "timeout": 15
+            }
+          },
+          {
+            "tur": "hook-ekle",
+            "olay": "SessionEnd",
+            "isaret": "repokurulum-oturum",
+            "komut": "powershell -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%/.claude/repokurulum-oturum.ps1\" -Mod Bitir",
+            "egik_cizgi": true,
+            "ozellikler": {
+              "timeout": 10
+            }
+          },
+          {
+            "tur": "ps",
+            "komut": "& (Join-Path $env:USERPROFILE '.claude\\repokurulum-oturum.ps1') -BaslangicKur; exit 0"
+          }
+        ]
+      ],
+      "kurulum_notu": "Geri acmak: Repo Kurulum > 'Son Pencereleri Ac' ya da terminalde 'claude-geri' (pencere acmadan son kapananlar: 'claude-geri -Ac son'). Bilgisayar acilinca kapanan pencereler varsa sorar (pencerede 'Bilgisayar acilinca sor' ile kapatilir). /exit ile kapatilan konusmalar 'Kapatilanlari da goster' altindadir. Kayitlar: %LOCALAPPDATA%\\RepoKurulum\\oturumlar",
+      "kurallar": [
+        {
+          "ihtiyac": "is-akisi",
+          "oncelik": 5,
+          "arac": "son pencereler (claude-geri)",
+          "metin": "Kapanan Claude/GLM pencerelerini (bilgisayar ya da pencere kapanması) aynı konuşma, klasör ve hesapla geri açmak.",
+          "ne_zaman": [
+            "Kullanıcı bilgisayar kapandıktan sonra kaldığı konuşmalara dönmek istiyor",
+            "Kullanıcı yanlışlıkla kapanan terminal sekmesini geri istiyor"
+          ],
+          "ne_zaman_degil": [
+            "Yalnızca bu klasördeki son konuşmaya devam edilecekse: ClaudeAc menüsündeki 'son konuşmaya devam' ya da `claude --continue` yeter"
+          ],
+          "nasil": [
+            "Kullanıcıya Repo Kurulum > 'Son Pencereleri Aç' düğmesini ya da terminalde `claude-geri` komutunu söyle; işaretli konuşmalar kendi klasöründe ve hesabında `--resume` ile yeni sekmelerde açılır",
+            "/exit ile kapatılan konuşmalar listede 'Kapatılanları da göster' altındadır. Pencere açmadan son kapananları geri açmak: `claude-geri -Ac son`; hangi konuşmanın hangi klasör ve repoda olduğunu görmek: `claude-geri -Liste`"
+          ],
+          "dogrula": "Açılan sekmede önceki konuşmanın mesajları görünmeli; durum satırında doğru hesap ([hesap] ya da [GLM]) olmalı."
         }
       ]
     },
