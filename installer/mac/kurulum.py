@@ -1,0 +1,624 @@
+# repokurulum
+import getpass
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+KOK = Path(__file__).resolve().parents[2]
+EV = Path.home()
+VERI = EV / ".repokurulum"
+ORTAM_DOSYASI = VERI / "ortam.sh"
+LOG = VERI / "kurulum.log"
+KURAL_DOSYASI = VERI / "kurallar.md"
+DESTEK = EV / "Library" / "Application Support"
+SESSIZ = os.environ.get("REPOKURULUM_SESSIZ") == "1"
+
+MAC_YOK = {
+    "windows-terminal": "Windows Terminal yalnizca Windows'ta var",
+    "notebooklm-tazele": "Windows zamanlanmis gorevi kullaniyor",
+    "durum-satiri": "PowerShell durum satiri",
+    "limit-devam": "PowerShell kancalari",
+    "claude-hesaplar": "PowerShell + Windows profilleri",
+    "claude-sekmeler": "Windows Terminal sekmeleri",
+    "oturum-hatirla": "Windows Terminal sekmeleri",
+    "kesinti-korumasi": "PowerShell kancalari",
+    "notebooklm-hafiza": "PowerShell kancalari",
+    "glm-pencere": "Windows Terminal penceresi",
+    "github-hesaplar": "Windows pencere uygulamasi",
+}
+
+DESTEKLI = {"dosya-kopyala", "calistir", "mcp", "mcp-http", "uvtool", "ayar", "ortam", "etkilesimli", "sh"}
+
+PIPER_SESLER = DESTEK / "piper-sesler"
+PIPER_KOMUT = (
+    'mkdir -p "{d}" && cd "{d}" && for s in fahrettin dfki fettah; do for u in .onnx.json .onnx; do '
+    'f="tr_TR-$s-medium$u"; [ -s "$f" ] && continue; '
+    'curl -fL --retry 3 -o "$f.part" "https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/$s/medium/$f?download=true" '
+    '&& mv "$f.part" "$f"; done; done; ls tr_TR-*.onnx >/dev/null'
+).format(d=PIPER_SESLER)
+
+MAC_OZEL = {
+    "git": {"ad": "Git", "kur": [[{"tur": "sh", "komut": "brew install git"}]], "sonra": []},
+    "node": {"kur": [[{"tur": "sh", "komut": "brew install node"}]]},
+    "uv": {"kur": [[{"tur": "sh", "komut": "curl -LsSf https://astral.sh/uv/install.sh | sh"}], [{"tur": "sh", "komut": "brew install uv"}]]},
+    "chrome": {
+        "kontrol": {"dosya": ["/Applications/Google Chrome.app", "~/Applications/Google Chrome.app"]},
+        "kur": [[{"tur": "sh", "komut": "brew install --cask google-chrome"}]],
+    },
+    "ffmpeg": {"kur": [[{"tur": "sh", "komut": "brew install ffmpeg"}]]},
+    "claude": {
+        "kur": [
+            [{"tur": "sh", "komut": "curl -fsSL https://claude.ai/install.sh | bash"}],
+            [{"tur": "sh", "komut": "npm install -g @anthropic-ai/claude-code"}],
+        ]
+    },
+    "piper-tts": {
+        "kontrol": {"dosya": [str(PIPER_SESLER / "tr_TR-fahrettin-medium.onnx")]},
+        "kur": [[
+            {"tur": "uvtool", "paket": "piper-tts"},
+            {"tur": "sh", "komut": PIPER_KOMUT},
+            {"tur": "ortam", "ad": "PIPER_SESLER", "deger": str(PIPER_SESLER)},
+        ]],
+    },
+    "gemini-ses": {"kur": [[]]},
+}
+
+PROFIL_BLOK = (
+    "# >>> repokurulum >>>\n"
+    '[ -f "$HOME/.repokurulum/ortam.sh" ] && . "$HOME/.repokurulum/ortam.sh"\n'
+    "# <<< repokurulum <<<\n"
+)
+
+RENK = sys.stdout.isatty()
+
+
+def renkli(metin, kod):
+    return f"\033[{kod}m{metin}\033[0m" if RENK else metin
+
+
+def yaz(metin, seviye="BILGI"):
+    renkler = {"OK": "32", "UYARI": "33", "HATA": "31", "BASLIK": "36;1"}
+    print(renkli(metin, renkler[seviye]) if seviye in renkler else metin, flush=True)
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(f"[{seviye}] {metin}\n")
+
+
+def sor(metin):
+    if SESSIZ:
+        return ""
+    try:
+        return input(metin)
+    except EOFError:
+        return ""
+
+
+def yol_ac(metin):
+    if metin is None:
+        return ""
+    s = str(metin)
+    for k, v in {
+        "%USERPROFILE%": str(EV),
+        "%LOCALAPPDATA%": str(DESTEK),
+        "%APPDATA%": str(DESTEK),
+        "%TEMP%": "/tmp",
+    }.items():
+        s = s.replace(k, v)
+    s = re.sub(r"%([A-Za-z0-9_]+)%", lambda m: os.environ.get(m.group(1), m.group(0)), s)
+    if s.startswith(str(EV)) or s.startswith("/"):
+        s = s.replace("\\", "/")
+    for k, v in GIZLILER.items():
+        s = s.replace("{" + k + "}", v)
+    return os.path.expanduser(s)
+
+
+def mac_yolu(yol):
+    y = yol_ac(yol)
+    for uz in (".cmd", ".exe", ".bat"):
+        if y.lower().endswith(uz):
+            return y[: -len(uz)]
+    return y
+
+
+def path_guncelle():
+    ekler = [str(EV / ".local" / "bin"), "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"]
+    try:
+        r = subprocess.run(["npm", "prefix", "-g"], capture_output=True, text=True, timeout=30)
+        if r.returncode == 0 and r.stdout.strip():
+            ekler.append(str(Path(r.stdout.strip()) / "bin"))
+    except Exception:
+        pass
+    parcalar = os.environ.get("PATH", "").split(":")
+    for e in reversed(ekler):
+        if e not in parcalar:
+            parcalar.insert(0, e)
+    os.environ["PATH"] = ":".join(parcalar)
+
+
+def komut_var(ad):
+    return shutil.which(ad) is not None
+
+
+def calistir(argumanlar, zaman=900, goster=False, kabuk=False):
+    metin = argumanlar if kabuk else " ".join(argumanlar)
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(f"> {re.sub(r'(Bearer |=)[A-Za-z0-9_./-]{12,}', r'\1***', metin)}\n")
+    try:
+        r = subprocess.run(argumanlar, shell=kabuk, capture_output=True, text=True, timeout=zaman,
+                           stdin=subprocess.DEVNULL, executable="/bin/bash" if kabuk else None)
+    except FileNotFoundError:
+        return 127, f"komut bulunamadi: {argumanlar[0] if not kabuk else argumanlar}"
+    except subprocess.TimeoutExpired:
+        return 124, "zaman asimi"
+    cikti = (r.stdout or "") + (r.stderr or "")
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(cikti[-4000:] + "\n")
+    if goster and cikti.strip():
+        print(cikti.strip()[-2000:])
+    return r.returncode, cikti
+
+
+def ortam_oku():
+    d = {}
+    if ORTAM_DOSYASI.exists():
+        for satir in ORTAM_DOSYASI.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"export ([A-Za-z_][A-Za-z0-9_]*)='(.*)'$", satir)
+            if m:
+                d[m.group(1)] = m.group(2).replace("'\\''", "'")
+    return d
+
+
+ORTAM_BASI = [
+    'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac',
+    '[ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"',
+]
+
+
+def ortam_kaydet(d):
+    VERI.mkdir(parents=True, exist_ok=True)
+    satirlar = ORTAM_BASI + [f"export {k}='" + v.replace("'", "'\\''") + "'" for k, v in d.items()]
+    ORTAM_DOSYASI.write_text("\n".join(satirlar) + "\n", encoding="utf-8")
+    os.chmod(ORTAM_DOSYASI, 0o600)
+
+
+def ortam_yaz(ad, deger):
+    d = ortam_oku()
+    d[ad] = deger
+    ortam_kaydet(d)
+    os.environ[ad] = deger
+
+
+def profil_bagla():
+    if not ORTAM_DOSYASI.exists():
+        ortam_kaydet({})
+    for ad in (".zprofile", ".bash_profile", ".zshrc"):
+        p = EV / ad
+        mevcut = p.read_text(encoding="utf-8") if p.exists() else ""
+        if "# >>> repokurulum >>>" in mevcut:
+            continue
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(("\n" if mevcut and not mevcut.endswith("\n") else "") + PROFIL_BLOK)
+
+
+GIZLILER = {}
+
+
+def gizli_al(g, bilesen_adi):
+    ad = g["ad"]
+    deger = os.environ.get(ad) or ortam_oku().get(ad)
+    if deger:
+        GIZLILER[ad] = deger
+        return True
+    if SESSIZ:
+        yaz(f"{bilesen_adi} atlandi: {ad} tanimli degil ({g.get('url', '')})", "UYARI")
+        return False
+    print()
+    yaz(f"{bilesen_adi} icin {ad} gerekli.", "UYARI")
+    if g.get("url"):
+        print(f"Anahtari buradan alabilirsin: {g['url']}")
+    if g.get("aciklama"):
+        print(g["aciklama"])
+    deger = getpass.getpass(f"{ad} (yazdigin gorunmez; bos birakirsan bu bilesen atlanir): ").strip()
+    if not deger:
+        yaz(f"{bilesen_adi} atlandi (anahtar girilmedi)", "UYARI")
+        return False
+    GIZLILER[ad] = deger
+    ortam_yaz(ad, deger)
+    return True
+
+
+def ayar_yolu():
+    return EV / ".claude" / "settings.json"
+
+
+def ayarlar_oku():
+    y = ayar_yolu()
+    if not y.exists() or not y.read_text(encoding="utf-8").strip():
+        return {}
+    return json.loads(y.read_text(encoding="utf-8"))
+
+
+def ayar_degeri(ayar, anahtar):
+    v = ayar
+    for p in anahtar.split("."):
+        if not isinstance(v, dict) or p not in v:
+            return None
+        v = v[p]
+    return v
+
+
+ONBELLEK = {}
+
+
+def mcp_listesi():
+    if "mcp" not in ONBELLEK:
+        adlar = []
+        p = EV / ".claude.json"
+        try:
+            adlar = list((json.loads(p.read_text(encoding="utf-8")).get("mcpServers") or {}).keys()) if p.exists() else []
+        except Exception:
+            adlar = []
+        ONBELLEK["mcp"] = adlar
+    return ONBELLEK["mcp"]
+
+
+def plugin_var(ad):
+    if not komut_var("claude"):
+        return False
+    if "plugin" not in ONBELLEK:
+        ONBELLEK["plugin"] = calistir(["claude", "plugin", "list"], zaman=120)[1]
+    return re.search(r"(?im)\b" + re.escape(ad) + r"\b", ONBELLEK["plugin"]) is not None
+
+
+def kontrol_ana(b):
+    k = b.get("kontrol")
+    if not k:
+        return False
+    if k.get("komut"):
+        return komut_var(k["komut"])
+    if k.get("dosya"):
+        return any(os.path.exists(mac_yolu(d)) for d in k["dosya"])
+    if k.get("mcp"):
+        return k["mcp"] in mcp_listesi()
+    if k.get("plugin"):
+        return plugin_var(k["plugin"])
+    if k.get("ortam"):
+        return bool(os.environ.get(k["ortam"]) or ortam_oku().get(k["ortam"]))
+    if k.get("ayar"):
+        try:
+            v = ayar_degeri(ayarlar_oku(), k["ayar"]["anahtar"])
+        except Exception:
+            return False
+        return v is not None and k["ayar"].get("icerir", "") in str(v)
+    return False
+
+
+def ek_kontrol(b):
+    e = b.get("ek_kontrol")
+    if not e or SESSIZ:
+        return True
+    if not komut_var(e["dosya"]):
+        return False
+    return re.search(e["icerir_regex"], calistir([e["dosya"]] + list(e.get("argumanlar") or []), zaman=60)[1]) is not None
+
+
+def kopyalanabilir(a):
+    return not a["kaynak"].lower().endswith((".cmd", ".bat", ".ps1", ".vbs"))
+
+
+def dosyalar_guncel(b):
+    for yontem in b["kur"]:
+        for a in yontem:
+            if a["tur"] != "dosya-kopyala" or not kopyalanabilir(a):
+                continue
+            kaynak, hedef = KOK / a["kaynak"], Path(mac_yolu(a["hedef"]))
+            if not kaynak.exists() or not hedef.exists():
+                continue
+            if "repokurulum" not in hedef.read_text(encoding="utf-8", errors="ignore"):
+                continue
+            if hashlib.sha256(kaynak.read_bytes()).digest() != hashlib.sha256(hedef.read_bytes()).digest():
+                return False
+    return True
+
+
+def kurulu(b):
+    return kontrol_ana(b) and ek_kontrol(b) and dosyalar_guncel(b)
+
+
+def adim(a):
+    t = a["tur"]
+    if t == "sh":
+        kod, _ = calistir(a["komut"], zaman=a.get("zaman_asimi", 1800), kabuk=True)
+        path_guncelle()
+        return kod
+    if t == "uvtool":
+        py = a.get("python", "3.12")
+        kod, c = calistir(["uv", "tool", "install", "--python", py, a["paket"]])
+        if kod != 0 and "already installed" in c:
+            kod = 0
+        if kod != 0 and "Executable already exists" in c:
+            yaz(f"Ayni adli eski komut var; --force ile yeniden kuruluyor: {a['paket']}", "UYARI")
+            kod, _ = calistir(["uv", "tool", "install", "--force", "--python", py, a["paket"]])
+        calistir(["uv", "tool", "update-shell"], zaman=60)
+        path_guncelle()
+        return kod
+    if t == "ortam":
+        ortam_yaz(a["ad"], yol_ac(a["deger"]))
+        yaz(f"Ortam degiskeni: {a['ad']}={a['deger']}")
+        return 0
+    if t == "mcp":
+        if not komut_var("claude"):
+            yaz("claude yok, MCP eklenemez", "HATA")
+            return 1
+        komut = [yol_ac(x) for x in a["komut"]]
+        if komut[0] == "npx":
+            yaz(f"Paket onbellege indiriliyor: {' '.join(komut)}")
+            calistir(komut + ["--help"], zaman=240)
+        elif shutil.which(komut[0]):
+            komut[0] = shutil.which(komut[0])
+        calistir(["claude", "mcp", "remove", a["ad"], "-s", "user"], zaman=60)
+        argumanlar = ["claude", "mcp", "add", "-s", "user", a["ad"]]
+        for k, v in (a.get("ortam") or {}).items():
+            argumanlar += ["-e", f"{k}={yol_ac(v)}"]
+        kod, _ = calistir(argumanlar + ["--"] + komut, zaman=120)
+        yaz(f"> claude mcp add -s user {a['ad']} -- {' '.join(komut)}")
+        ONBELLEK.clear()
+        return kod
+    if t == "mcp-http":
+        if not komut_var("claude"):
+            yaz("claude yok, MCP eklenemez", "HATA")
+            return 1
+        calistir(["claude", "mcp", "remove", a["ad"], "-s", "user"], zaman=60)
+        argumanlar = ["claude", "mcp", "add", "-s", "user", "--transport", "http", a["ad"], a["url"]]
+        for h in a.get("basliklar") or []:
+            argumanlar += ["-H", yol_ac(h)]
+        kod, _ = calistir(argumanlar, zaman=120)
+        yaz(f"> claude mcp add -s user --transport http {a['ad']} {a['url']} (basliklar gizlendi)")
+        ONBELLEK.clear()
+        return kod
+    if t == "ayar":
+        try:
+            ayar = ayarlar_oku()
+        except Exception:
+            yaz(f"settings.json okunamadi, DEGISTIRILMEDI: {ayar_yolu()}", "HATA")
+            return 1
+        y = ayar_yolu()
+        y.parent.mkdir(parents=True, exist_ok=True)
+        yedek = y.with_name(y.name + ".repokurulum.bak")
+        if y.exists() and not yedek.exists():
+            shutil.copy2(y, yedek)
+        deger = a["deger"]
+        if isinstance(deger, str):
+            deger = mac_yolu(deger) if "%" in deger else deger
+        ayar[a["anahtar"]] = deger
+        y.write_text(json.dumps(ayar, ensure_ascii=False, indent=2), encoding="utf-8")
+        yaz(f"settings.json: '{a['anahtar']}' ayarlandi")
+        return 0
+    if t == "dosya-kopyala":
+        if not kopyalanabilir(a):
+            return 0
+        kaynak, hedef = KOK / a["kaynak"], Path(mac_yolu(a["hedef"]))
+        if not kaynak.exists():
+            yaz(f"Kaynak dosya yok: {kaynak}", "HATA")
+            return 1
+        if hedef.exists() and "repokurulum" not in hedef.read_text(encoding="utf-8", errors="ignore"):
+            yaz(f"Hedef dosya sana ait (isaret yok), dokunulmadi: {hedef}", "UYARI")
+            return 0
+        hedef.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(kaynak, hedef)
+        if hedef.parent == EV / ".local" / "bin" or kaynak.read_bytes()[:2] == b"#!":
+            os.chmod(hedef, 0o755)
+        yaz(f"Dosya kuruldu: {hedef}")
+        return 0
+    if t == "calistir":
+        dosya = a["dosya"]
+        for uz in (".cmd", ".exe"):
+            if dosya.lower().endswith(uz):
+                dosya = dosya[: -len(uz)]
+        if not komut_var(dosya):
+            yaz(f"Komut bulunamadi: {dosya}", "HATA")
+            return 127
+        argumanlar = [mac_yolu(x) if ("%" in x or "\\" in x) else x for x in (a.get("argumanlar") or [])]
+        kod, c = calistir([dosya] + argumanlar, zaman=a.get("zaman_asimi", 900), goster=bool(a.get("ciktiyi_goster")))
+        if kod != 0 and dosya == "claude" and re.search(r"already (installed|exists|added)", c, re.I):
+            kod = 0
+        if kod != 0 and dosya == "git" and "already exists" in c:
+            kod = 0
+        return kod
+    if t == "etkilesimli":
+        komut_metni = " ".join([a["dosya"]] + list(a.get("argumanlar") or []))
+        if SESSIZ:
+            yaz(f"{a['baslik']} sessiz kurulumda yapilamaz. Elle calistir: {komut_metni}", "UYARI")
+            return 0
+        if not komut_var(a["dosya"]):
+            yaz(f"Komut bulunamadi: {a['dosya']}", "HATA")
+            return 127
+        print()
+        yaz(a["baslik"], "BASLIK")
+        print(a.get("mesaj", "").replace("\r\n", "\n").replace("Tamam'a basinca", "Enter'a basinca").replace("ayri bir pencere ve ", ""))
+        sor("Hazirsan Enter'a bas...")
+        return subprocess.run([a["dosya"]] + list(a.get("argumanlar") or [])).returncode
+    yaz(f"Mac'te desteklenmeyen adim: {t}", "HATA")
+    return 1
+
+
+def mac_bileseni(b):
+    if b["id"] in MAC_YOK:
+        return None
+    ozel = MAC_OZEL.get(b["id"])
+    yeni = dict(b)
+    if ozel:
+        yeni.update(ozel)
+    yeni["kur"] = [y for y in yeni["kur"] if all(a["tur"] in DESTEKLI and "windows" not in (a.get("argumanlar") or []) for a in y)]
+    yeni["sonra"] = [a for a in (yeni.get("sonra") or []) if a["tur"] in DESTEKLI and not str(a.get("dosya", "")).lower().endswith((".exe",))]
+    if not yeni["kur"]:
+        return None
+    return yeni
+
+
+def not_metni(metin):
+    metin = re.sub(r"%USERPROFILE%((?:\\[^\s\\,;]*[^\s\\,;.])+)", lambda m: "~" + m.group(1).replace("\\", "/"), metin)
+    return metin.replace("setx GLM_MODEL ", "export GLM_MODEL=").replace(" (Windows'ta Edge hazir)", "")
+
+
+def bilesen_kur(b):
+    yaz(f"==== {b['ad']} ====", "BASLIK")
+    if kurulu(b):
+        yaz(f"{b['ad']} zaten kurulu", "OK")
+        return "Kurulu"
+    for g in b.get("gizli") or []:
+        if not gizli_al(g, b["ad"]):
+            return "Atlandi"
+    for sira, yontem in enumerate(b["kur"], 1):
+        if sira > 1:
+            yaz(f"Alternatif yontem deneniyor ({sira})...", "UYARI")
+        for a in yontem:
+            kod = adim(a)
+            if kod != 0:
+                yaz(f"Adim basarisiz (cikis kodu {kod})", "UYARI")
+                break
+        path_guncelle()
+        ONBELLEK.clear()
+        if kurulu(b):
+            for a in b.get("sonra") or []:
+                adim(a)
+            yaz(f"{b['ad']} kuruldu", "OK")
+            if b.get("kurulum_notu"):
+                yaz("NOT: " + not_metni(b["kurulum_notu"]), "UYARI")
+            return "Kuruldu"
+    yaz(f"{b['ad']} KURULAMADI. Ayrinti: {LOG}", "HATA")
+    return "Hata"
+
+
+def bagimliliklarla(idler, tablo, sira):
+    secili, yigin = set(), list(idler)
+    while yigin:
+        i = yigin.pop()
+        if i not in tablo or i in secili:
+            continue
+        secili.add(i)
+        yigin.extend(tablo[i].get("gerekir") or [])
+    return [b for b in sira if b["id"] in secili]
+
+
+def kural_metni(cfg, bilesenler):
+    e = cfg["etiketler"]
+    s = ["# " + cfg["kural_basligi"], ""] + ["- " + g for g in cfg["genel_kurallar"]] + [""]
+    kurallar = [k for b in bilesenler if kurulu(b) for k in (b.get("kurallar") or [])]
+    dolu = lambda x: [v for v in (x or []) if v]
+    s += ["## " + e["esleme"], e["esleme_aciklama"], "", "| " + e["kosul"] + " | " + e["arac"] + " |", "|---|---|"]
+    for ih in cfg["ihtiyaclar"]:
+        for k in sorted([k for k in kurallar if k.get("ihtiyac") == ih["id"]], key=lambda k: int(k["oncelik"])):
+            for nz in dolu(k.get("ne_zaman")):
+                s.append("| " + nz.replace("|", "/") + " | **" + k["arac"] + "** |")
+    s += ["", "# " + e["detay"], ""]
+    for ih in cfg["ihtiyaclar"]:
+        liste = sorted([k for k in kurallar if k.get("ihtiyac") == ih["id"]], key=lambda k: int(k["oncelik"]))
+        if not liste:
+            continue
+        s.append("## " + ih["baslik"])
+        if ih.get("tetik"):
+            s.append("**" + e["tetik"] + ":** " + ih["tetik"])
+        if len(liste) > 1:
+            s.append(e["sira"] + " " + " > ".join(k["arac"] for k in liste))
+        s.append("")
+        for i, k in enumerate(liste, 1):
+            s.append("### {0}. **{1}**".format(i, k["arac"]))
+            if k.get("metin"):
+                s.append("- **" + e["amac"] + ":** " + k["metin"])
+            for alan in ("ne_zaman", "ne_zaman_degil", "nasil"):
+                if dolu(k.get(alan)):
+                    s.append("- **" + e[alan] + ":** " + "; ".join(dolu(k.get(alan))))
+            if k.get("dogrula"):
+                s.append("- **" + e["dogrula"] + ":** " + k["dogrula"])
+            s.append("")
+        if ih.get("not"):
+            s += ["> " + e["not"] + ": " + ih["not"], ""]
+    return "\n".join(s).rstrip() + "\n"
+
+
+def menu(bilesenler, secili):
+    while True:
+        print()
+        yaz("Kurulacak bilesenler  ([x] secili, (kurulu) zaten var)", "BASLIK")
+        kategori = None
+        for n, b in enumerate(bilesenler, 1):
+            if b.get("kategori") != kategori:
+                kategori = b.get("kategori")
+                print(renkli(f"\n  {kategori}", "1"))
+            isaret = "[x]" if b["id"] in secili else "[ ]"
+            durum = renkli(" (kurulu)", "32") if b["_kurulu"] else ""
+            print(f"  {n:2d}. {isaret} {b['ad']}{durum}")
+        print()
+        print("  Numara yaz (orn: 5 12 14) -> secimi degistir | h: hepsi | t: temizle | Enter: KUR | q: cik")
+        c = sor("> ").strip().lower()
+        if c == "":
+            return secili
+        if c == "q":
+            sys.exit(0)
+        if c == "h":
+            secili = {b["id"] for b in bilesenler}
+            continue
+        if c == "t":
+            secili = set()
+            continue
+        for p in re.split(r"[\s,]+", c):
+            if p.isdigit() and 1 <= int(p) <= len(bilesenler):
+                i = bilesenler[int(p) - 1]["id"]
+                secili.symmetric_difference_update({i})
+
+
+def main():
+    VERI.mkdir(parents=True, exist_ok=True)
+    LOG.write_text("", encoding="utf-8")
+    path_guncelle()
+    profil_bagla()
+    for k, v in ortam_oku().items():
+        os.environ.setdefault(k, v)
+    cfg = json.loads((KOK / "installer" / "bilesenler.json").read_text(encoding="utf-8"))
+    yaz(f"Repo Kurulum (Mac) - surum {cfg.get('surum', '?')}", "BASLIK")
+    mac = [m for m in (mac_bileseni(b) for b in cfg["bilesenler"]) if m]
+    yok = [b for b in cfg["bilesenler"] if b["id"] in MAC_YOK]
+    tablo = {b["id"]: b for b in mac}
+    for b in mac:
+        b["_kurulu"] = kurulu(b)
+    if os.environ.get("REPOKURULUM_BILESENLER"):
+        secili = {x.strip() for x in os.environ["REPOKURULUM_BILESENLER"].split(",") if x.strip()}
+    else:
+        secili = {b["id"] for b in mac if b.get("varsayilan")}
+    if not SESSIZ:
+        if yok:
+            print("\nMac'te olmayan (Windows'a ozel) bilesenler: " + ", ".join(b["ad"] for b in yok))
+        secili = menu(mac, secili)
+    sira = bagimliliklarla(secili, tablo, mac)
+    if not sira:
+        yaz("Hicbir bilesen secilmedi.", "UYARI")
+        return 0
+    sonuc = {}
+    for b in sira:
+        sonuc[b["id"]] = bilesen_kur(b)
+    print()
+    yaz("==== OZET ====", "BASLIK")
+    for b in sira:
+        r = sonuc[b["id"]]
+        yaz(f"  {r:8s} {b['ad']}", {"Hata": "HATA", "Atlandi": "UYARI"}.get(r, "OK"))
+    metin = kural_metni(cfg, mac)
+    KURAL_DOSYASI.write_text(metin, encoding="utf-8")
+    if komut_var("pbcopy") and not SESSIZ:
+        subprocess.run(["pbcopy"], input=metin.encode("utf-8"))
+        yaz("\nArac secim kurallari panoya kopyalandi. ~/.claude/CLAUDE.md dosyana yapistir "
+            "(eski 'Arac secim kurallari' bolumu varsa onun yerine).", "OK")
+    yaz(f"Kurallar dosyasi: {KURAL_DOSYASI}")
+    yaz(f"Kayit dosyasi: {LOG}")
+    yaz("Yeni ayarlarin gecerli olmasi icin Terminal'i kapatip yeniden ac, sonra calisacagin klasorde: claude", "UYARI")
+    hata = sum(1 for r in sonuc.values() if r == "Hata")
+    return 1 if hata else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

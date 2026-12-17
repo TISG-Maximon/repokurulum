@@ -24,6 +24,8 @@ def tarayici_bul():
         if kok:
             aday += [os.path.join(kok, "Microsoft", "Edge", "Application", "msedge.exe"),
                      os.path.join(kok, "Google", "Chrome", "Application", "chrome.exe")]
+    for uyg in ["Google Chrome.app/Contents/MacOS/Google Chrome", "Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "Chromium.app/Contents/MacOS/Chromium"]:
+        aday += [os.path.join("/Applications", uyg), os.path.join(os.path.expanduser("~/Applications"), uyg)]
     for ad in ["msedge", "google-chrome", "chromium", "chromium-browser", "chrome"]:
         aday.append(shutil.which(ad) or "")
     for a in aday:

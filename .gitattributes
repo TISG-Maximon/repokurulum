@@ -6,3 +6,6 @@
 *.json text eol=lf
 installer/claude/glm-kod text eol=lf
 *.vbs text eol=crlf
+*.command text eol=lf
+*.sh text eol=lf
+installer/mac/*.py text eol=lf

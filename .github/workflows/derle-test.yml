@@ -693,6 +693,63 @@ jobs:
           name: kurulum-loglari
           path: loglar
 
+  mac:
+    name: Gercek Mac'te sessiz kurulum testi
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kurulum iki kez (ikincisi her seyi kurulu bulmali)
+        shell: bash
+        env:
+          REPOKURULUM_DAL: ${{ github.sha }}
+          REPOKURULUM_SESSIZ: '1'
+          REPOKURULUM_BILESENLER: claude,mcp-timeout,context7,duckduckgo-mcp,markitdown-mcp,graphify,model-secimi,video-rehber,karpathy,gemini-ses
+        run: |
+          set -o pipefail
+          bash ./RepoKurulumMac.command 2>&1 | tee mac1.log
+          bash ./RepoKurulumMac.command 2>&1 | tee mac2.log
+          grep -q "Kuruldu  Context7 MCP" mac1.log
+          grep -q "Atlandi  Gemini" mac1.log
+          if grep -E "^  (Hata|Kuruldu) " mac2.log; then echo "ikinci calismada yeniden kurulan/hatali bilesen var"; exit 1; fi
+
+      - name: Sonuclari dogrula
+        shell: bash
+        run: |
+          set -e
+          export PATH="$HOME/.local/bin:$PATH"
+          claude --version
+          python3 - <<'PY'
+          import json, os
+          ev = os.path.expanduser("~")
+          m = json.load(open(ev + "/.claude.json"))["mcpServers"]
+          for ad in ("context7", "duckduckgo", "markitdown"):
+              assert ad in m, ad
+          assert os.path.isabs(m["duckduckgo"]["command"]), m["duckduckgo"]
+          a = json.load(open(ev + "/.claude/settings.json"))
+          assert a["model"] == "opus" and a["effortLevel"] == "medium", a
+          for f in (".claude/skills/video-seslendirme/SKILL.md", ".claude/agents/hizli-isci.md", ".repokurulum/kurallar.md", ".repokurulum/ortam.sh"):
+              assert os.path.exists(os.path.join(ev, f)), f
+          z = open(ev + "/.zprofile").read()
+          assert z.count(">>> repokurulum >>>") == 1, z
+          k = open(ev + "/.repokurulum/kurallar.md", encoding="utf-8").read()
+          assert "Context7" in k and "claude-geri" not in k, "kural"
+          print("MAC DOGRULAMA OK")
+          PY
+          zsh -lc 'echo MCP_TIMEOUT=$MCP_TIMEOUT; command -v claude; command -v graphify' | tee zsh.txt
+          grep -q "MCP_TIMEOUT=60000" zsh.txt
+          grep -q graphify zsh.txt
+          cd ~/.claude/skills/video-seslendirme && python3 -c "import gorsel; print('tarayici:', gorsel.tarayici_bul())"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-kurulum-loglari
+          path: |
+            mac1.log
+            mac2.log
+            ~/.repokurulum/kurulum.log
+
   exe:
     name: RepoKurulum.exe derle
     needs: dogrula
