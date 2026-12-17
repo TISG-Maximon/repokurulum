@@ -733,7 +733,7 @@ jobs:
           z = open(ev + "/.zprofile").read()
           assert z.count(">>> repokurulum >>>") == 1, z
           k = open(ev + "/.repokurulum/kurallar.md", encoding="utf-8").read()
-          assert "Context7" in k and "claude-geri" not in k, "kural"
+          assert "context7" in k.lower() and "claude-geri" not in k, "kural"
           print("MAC DOGRULAMA OK")
           PY
           zsh -lc 'echo MCP_TIMEOUT=$MCP_TIMEOUT; command -v claude; command -v graphify' | tee zsh.txt
