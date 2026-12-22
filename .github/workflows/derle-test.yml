@@ -523,6 +523,8 @@ jobs:
         run: |
           set -e
           powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler 'dal-notlari'; exit \$LASTEXITCODE"
+          export PATH="$PATH:$(cygpath -p "$(powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','User')" | tr -d '\r')")"
+          command -v uv
           D=~/.claude/skills/dal-notlari/dal.py
           test -f "$D" && test -f ~/.claude/skills/dal-notlari/SKILL.md
           O="$RUNNER_TEMP/dal-cikti"; mkdir -p "$O"
