@@ -9,6 +9,7 @@ Bu repo, Windows'ta Claude Code + Playwright MCP + graphify ortamını kuran bet
 - Windows'ta stdio MCP sunucuları `cmd /c npx ...` ile eklenir.
 - Kod yorumu ekleme (kullanıcı kararı): yeni açıklama/yorum satırı yazma; açıklamayı sohbette yap. Çalışma için gerekli başlıklar ve `repokurulum` işaretleri hariç. Var olan yorumları silme.
 - graphify'in PyPI adı `graphifyy`'dir; `uv tool install --python 3.12` ile kur.
+- Dal notları: kod yorumsuz kalır; her klasörün amacı, içeriği ve kuralları o klasörün `CLAUDE.md` notundadır. Yazmadan önce `dal.py zincir <klasör>` ile notları oku, bitirince notları güncelle ve `dal.py kontrol` TAMAM olsun (`installer/claude/skills/dal-notlari`).
 
 ## Araçlar
 - Tarayıcı işleri için Playwright MCP araçlarını (`browser_*`) kullan.
@@ -22,3 +23,16 @@ Bu repo, Windows'ta Claude Code + Playwright MCP + graphify ortamını kuran bet
 - İstisna: gerçekçi video klipleri kullanıcının kendi Gemini (Google AI Pro, Veo) kotasıyla, elle üretilir (kullanıcı kararı: "ücretsiz veya kotalı"). Kuruluma bileşen olarak eklenmez; `video-seslendirme` skill'i istem listesini hazırlar ve klipleri işler.
 - İstisna: `gemini-ses` (Gemini TTS) kullanıcının açık isteğiyle, kendi ücretsiz kotalı Google AI Studio anahtarıyla; kota dolarsa Microsoft Emel'e düşer.
 - Her yeni bileşene `kurallar` alanında ne işe yaradığı ve hangi ihtiyaçta kaçıncı sırada kullanılacağı yazılır.
+
+## İçerik
+- `installer/` — kurulum uygulaması, bileşen listesi ve kullanıcının `.claude` klasörüne kopyalanan dosyalar
+- `scripts/` — elle çalıştırılan yardımcı .bat betikleri (doğrulama, graphify, ek MCP)
+- `docs/` — `ARAC-SECIMI.md` (bileşen kurallarından üretilir, elle düzenlenmez) ve MIT repo listesi
+- `tests/` — CI testlerinin kullandığı örnek girdiler (durum satırı JSON'u, transkript)
+- `graphify-out/` — graphify grafiği (üretilmiş çıktı)
+- `RepoKurulumBaslat.bat` — Windows'ta tek tıkla en güncel sürümü indirip kurulum penceresini açar (`bootstrap.ps1`'i çalıştırır)
+- `bootstrap.ps1` — repoyu ZIP olarak `%LOCALAPPDATA%\RepoKurulum\app`'e indirir ve `installer/RepoKurulum.ps1`'i başlatır; CI bunu `RepoKurulum.exe`'ye derler
+- `RepoKurulum.bat` — repo yerel kopyasından kurulum penceresini açar (`-Sessiz`, `-Liste` parametreleri)
+- `RepoKurulumMac.command` — Mac başlatıcısı: Homebrew ve uv'yi hazırlar, repoyu `~/.repokurulum/app`'e indirir, `installer/mac/kurulum.py`'yi çalıştırır
+- `ClaudeAc.bat` — klasör, hesap ve konuşma seçip Claude'u açar; Windows Terminal sekme profili de bunu çalıştırır
+- `kurulum.bat` — eski, pencere açmayan tek parça kurulum (Claude + Playwright + graphify)

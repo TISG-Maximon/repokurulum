@@ -1,0 +1,34 @@
+# claude
+Amaç: kurulumun kullanıcının `~/.claude` (ve `~/.local/bin`) klasörüne kopyaladığı çalışma dosyaları.
+
+## İçerik
+- `agents/` — alt ajan tanımları (hizli-isci, derin-analist, dogrulayici, arastirmaci, glm-kodcu)
+- `skills/` — kurulumun dağıttığı skill'ler
+- `repokurulum-statusline.ps1` — durum satırı: model, efor, repo/dal, bağlam, 5 saatlik ve haftalık limit; limit bilgisini `limit-durum.json`'a yazar
+- `repokurulum-limit-devam.ps1` — StopFailure (rate_limit) kancası: limit sıfırlanınca Claude'u kaldığı yerden uyandırır
+- `repokurulum-baglanti-devam.ps1` — bağlantı hatasından sonra Claude'u "kaldığın yerden devam et" ile uyandırır (kesinti koruması)
+- `repokurulum-kayit.ps1` — web sonuçlarını `~/ClaudeProjeler/.kayit`'e yazan ve aynı istekte oradan veren yerel kayıt (kesinti koruması)
+- `repokurulum-hafiza.ps1` — oturum özetini NotebookLM "Claude Hafiza" notebook'una ekleyen SessionEnd/PreCompact kancası
+- `repokurulum-notebooklm-tazele.vbs` — NotebookLM oturumunu 2 saatte bir gizli tazeleyen zamanlanmış görev
+- `repokurulum-hesap.ps1` — çoklu Claude hesabı: `~/.claude-hesaplar/<ad>` profili, ortak klasör bağlantıları, MCP aktarımı
+- `claude-hesap.cmd` — `claude-hesap <ad>` komutu (hesap seçip Claude'u açar)
+- `repokurulum-terminal.ps1` — Windows Terminal profillerini (Claude, hesaplar, GLM) yazar
+- `repokurulum-oturum.ps1` — son pencereleri hatırla: oturum kaydı, liste penceresi, `wt` ile geri açma, açılışta soru
+- `repokurulum-oturum.vbs` — açılış sorusunu pencere göstermeden başlatır
+- `claude-geri.cmd` — `claude-geri` komutu (`-Liste`, `-Ac son`)
+- `repokurulum-github.ps1` — çoklu GitHub hesabı penceresi: token doğrulama, `github-<ad>` MCP kayıtları
+- `github-hesap.cmd` — `github-hesap` komutu
+- `glm-kod.cmd` — GLM ile tek seferlik Claude Code (cmd)
+- `glm-kod` — aynısı, Git Bash/Mac için
+- `repokurulum-glm-ac.ps1` — ayrı GLM penceresi: model listesi, efor, klasör ve konuşma seçimi, `.claude-glm` profili
+- `repokurulum-glm-ayar.json` — GLM oturumlarına verilen `--settings` (WebSearch kapalı)
+
+## Kurallar
+- `.ps1`, `.cmd`, `.vbs`: ASCII + CRLF; `.cmd` içinde `claude`/`npm`/`npx` `call` ile çağrılır. `glm-kod` LF.
+- Her dosyanın ilk satırlarında `repokurulum` işareti bulunur; yoksa kurulum güncelleyemez.
+- Yeni dosya `bilesenler.json`'da bir bileşenin `dosya-kopyala` adımına eklenmeden kullanıcıya gitmez.
+- Kancalar `hook-ekle` ile `settings.json`'a yazılır; SessionEnd varsayılan süresi kısa olduğundan `timeout` verilir.
+- `REPOKURULUM_GLM=1` olan GLM oturumları Claude'a ait kancaları (oturum kaydı, bağlantı devamı) atlar.
+
+## Bağlantılar
+- Kullanan: `../bilesenler.json` (kopyalama ve kanca adımları), `../RepoKurulum.ps1` (düğmeler bu betikleri başlatır), `../../ClaudeAc.bat`
