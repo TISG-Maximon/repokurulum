@@ -1,6 +1,7 @@
 # CLAUDE.md
 
 Bu repo, Windows'ta Claude Code + Playwright MCP + graphify ortamını kuran betikleri içerir.
+Amaç: Windows ve Mac'te Claude Code ortamını (MCP, skill, ajan, kanca, GLM) tek tıkla kurmak ve güncel tutmak.
 
 ## Kurallar
 - Kullanıcıyla Türkçe konuş.
