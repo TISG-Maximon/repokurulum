@@ -518,6 +518,33 @@ jobs:
           type ca2.txt
           exit /b 0
 
+      - name: Dal notlari (kurulum, zincir, iskelet, kontrol, yorum yakalama)
+        shell: bash
+        run: |
+          set -e
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler 'dal-notlari'; exit \$LASTEXITCODE"
+          D=~/.claude/skills/dal-notlari/dal.py
+          test -f "$D" && test -f ~/.claude/skills/dal-notlari/SKILL.md
+          O="$RUNNER_TEMP/dal-cikti"; mkdir -p "$O"
+          T="$RUNNER_TEMP/dal-test"; mkdir -p "$T/src/api"; cd "$T"
+          git init -q; git config user.email t@t; git config user.name t
+          printf 'def a():\n    return 1\n' > src/api/x.py
+          printf '# kok\nAmaç: deneme\n\n## İçerik\n- `src/` — kaynak\n' > CLAUDE.md
+          git add -A; git commit -qm ilk
+          if uv run --script "$D" kontrol --hepsi > "$O/k1.txt"; then cat "$O/k1.txt"; echo "::error::notsuz dal yakalanmadi"; exit 1; fi
+          cat "$O/k1.txt"; grep -q "src/api/CLAUDE.md: not yok" "$O/k1.txt"
+          uv run --script "$D" iskelet src/api
+          grep -q '`x.py`' src/api/CLAUDE.md
+          printf '# src\nAmaç: kaynak\n\n## İçerik\n- `api/` — uçlar\n' > src/CLAUDE.md
+          printf '# api\nAmaç: uçlar\n\n## İçerik\n- `x.py` — a() döner\n' > src/api/CLAUDE.md
+          printf 'def a():\n    # aciklama\n    return 1\n' > src/api/x.py
+          if uv run --script "$D" kontrol > "$O/k2.txt"; then cat "$O/k2.txt"; echo "::error::eklenen yorum yakalanmadi"; exit 1; fi
+          cat "$O/k2.txt"; grep -q "src/api/x.py:2: koda yorum eklenmi" "$O/k2.txt"
+          printf 'def a():\n    return 1\n' > src/api/x.py
+          uv run --script "$D" kontrol | tee "$O/k3.txt"; grep -q "SONUÇ: TAMAM" "$O/k3.txt"
+          uv run --script "$D" zincir src/api/x.py | tee "$O/z.txt"; grep -q "===== src/api/CLAUDE.md" "$O/z.txt"; grep -q "a() döner" "$O/z.txt"
+          uv run --script "$D" agac | tee "$O/a.txt"; grep -q "api/  uçlar" "$O/a.txt"
+
       - name: Son pencereleri hatirla (kayit, liste, geri acma, baslangic sorusu)
         shell: powershell
         timeout-minutes: 10
@@ -704,7 +731,7 @@ jobs:
         env:
           REPOKURULUM_DAL: ${{ github.sha }}
           REPOKURULUM_SESSIZ: '1'
-          REPOKURULUM_BILESENLER: claude,mcp-timeout,context7,duckduckgo-mcp,markitdown-mcp,graphify,model-secimi,video-rehber,karpathy,gemini-ses
+          REPOKURULUM_BILESENLER: claude,mcp-timeout,context7,duckduckgo-mcp,markitdown-mcp,graphify,model-secimi,video-rehber,karpathy,gemini-ses,dal-notlari
         run: |
           set -o pipefail
           bash ./RepoKurulumMac.command 2>&1 | tee mac1.log
@@ -728,7 +755,7 @@ jobs:
           assert os.path.isabs(m["duckduckgo"]["command"]), m["duckduckgo"]
           a = json.load(open(ev + "/.claude/settings.json"))
           assert a["model"] == "opus" and a["effortLevel"] == "medium", a
-          for f in (".claude/skills/video-seslendirme/SKILL.md", ".claude/agents/hizli-isci.md", ".repokurulum/kurallar.md", ".repokurulum/ortam.sh"):
+          for f in (".claude/skills/dal-notlari/dal.py", ".claude/skills/video-seslendirme/SKILL.md", ".claude/agents/hizli-isci.md", ".repokurulum/kurallar.md", ".repokurulum/ortam.sh"):
               assert os.path.exists(os.path.join(ev, f)), f
           z = open(ev + "/.zprofile").read()
           assert z.count(">>> repokurulum >>>") == 1, z

@@ -1,5 +1,5 @@
 {
-  "surum": "1.22.0",
+  "surum": "1.23.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -10,7 +10,7 @@
     "**Yerel mi dış mı:** Yerel dosya/kod için yerleşik Read/Grep/Glob/Edit; internet, tarayıcı, dış servis ve belge dönüştürme için MCP araçları.",
     "**Hata durumunda:** Araç hata verirse veya bağlı değilse aynı başlıktaki bir sonraki araca geç; listede araç kalmadıysa yerleşik araçları (WebSearch, WebFetch, Read, Grep) kullan. Aynı araçla 2 başarısız denemeden sonra kullanıcıya ne denediğini ve neyin başarısız olduğunu söyle.",
     "**Anahtarlı/kotalı araçlar** (exa, tavily, firecrawl, github): gereksiz tekrar ve çok geniş sorgulardan kaçın; önce sorguyu daralt.",
-    "**Kod yorumu yazma:** Kod yazarken veya düzenlerken açıklama/yorum satırı (`# ...`, `// ...`, `<!-- ... -->`, docstring) EKLEME; kodun ne yaptığını koda not olarak yazma, gerekiyorsa kullanıcıya sohbette anlat. İstisna yalnızca çalışma için gerekli olanlar: dosyanın çalışmasını sağlayan başlıklar (shebang, `# /// script` bağımlılık bloğu, YAML frontmatter, lisans başlığı) ve araçların aradığı işaretler (örn. `repokurulum`). Var olan yorumlara dokunma; kullanıcı istemedikçe silme.",
+    "**Kod yorumu yazma:** Kod yazarken veya düzenlerken açıklama/yorum satırı (`# ...`, `// ...`, `<!-- ... -->`, docstring) EKLEME; kodun ne yaptığını koda not olarak yazma. Kalıcı bilinmesi gereken bilgi o klasörün `CLAUDE.md` dal notuna yazılır (dal-notlari skill'i kuruluysa onun kurallarıyla); geçici açıklamayı kullanıcıya sohbette anlat. İstisna yalnızca çalışma için gerekli olanlar: dosyanın çalışmasını sağlayan başlıklar (shebang, `# /// script` bağımlılık bloğu, YAML frontmatter, lisans başlığı) ve araçların aradığı işaretler (örn. `repokurulum`). Var olan yorumlara dokunma; kullanıcı istemedikçe silme.",
     "**Kesinti koruması:** Uzun araştırma/kod işlerinde (3+ kaynak, 3+ dosya ya da alt ajan) proje klasöründe `.claude-is/<görev>.md` iş defteri tut (Hedef, Plan, Tamamlananlar, Bulgular+kaynak, Sıradaki) ve her adımdan sonra güncelle; alt ajana defter yolunu ver. Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; aynı web isteğini tekrarlama (yerel kayıttan gelir).",
     "**GLM oturumu:** Durum satırında `[glm]` görünüyorsa model GLM'dir: yerleşik WebSearch kapalıdır, aramada DuckDuckGo/Tavily/Exa MCP kullan; görsel/ekran görüntüsü okumada zayıf kalabilir, gerekirse kullanıcıdan metin iste."
   ],
@@ -1221,6 +1221,62 @@
         "marketplace": "karpathy-skills",
         "eklenti": "andrej-karpathy-skills@karpathy-skills"
       }
+    },
+    {
+      "id": "dal-notlari",
+      "ad": "Dal notlari (kod yorumsuz, her klasorun notu CLAUDE.md'de)",
+      "kategori": "5. Skill / is akisi eklentileri",
+      "lisans": "Bu repo",
+      "repo": "https://github.com/TISG-Maximon/repokurulum",
+      "aciklama": "Koda yorum yazilmaz; her klasorun amaci, icerigi ve kurallari o klasordeki CLAUDE.md notunda tutulur. Claude yazmadan once kokten dala notlari okur, bitirince dal.py kontrol ile hiyerarsiyi ve yeni yorumlari denetler",
+      "varsayilan": true,
+      "gerekir": [
+        "claude",
+        "uv"
+      ],
+      "kontrol": {
+        "dosya": [
+          "%USERPROFILE%\\.claude\\skills\\dal-notlari\\SKILL.md"
+        ]
+      },
+      "kur": [
+        [
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/skills/dal-notlari/SKILL.md",
+            "hedef": "%USERPROFILE%\\.claude\\skills\\dal-notlari\\SKILL.md"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/skills/dal-notlari/dal.py",
+            "hedef": "%USERPROFILE%\\.claude\\skills\\dal-notlari\\dal.py"
+          }
+        ]
+      ],
+      "kurulum_notu": "Kullanim: kod yazdirirken Claude dal notlarini kendisi okur ve gunceller. Elle: proje klasorunde 'uv run --script ~/.claude/skills/dal-notlari/dal.py agac' (harita) ya da '... kontrol --hepsi' (tum denetim).",
+      "kurallar": [
+        {
+          "ihtiyac": "is-akisi",
+          "oncelik": 1,
+          "arac": "dal-notlari skill'i (dal.py)",
+          "metin": "Kodu yorumsuz tutup her klasörün bilgisini o klasörün CLAUDE.md notunda hiyerarşik olarak yönetmek.",
+          "ne_zaman": [
+            "Bir projede kod yazma, düzeltme ya da refactor işine başlarken (önce notları oku)",
+            "Dosya ya da klasör ekledin, sildin, taşıdın (notları güncelle)",
+            "Kalıcı olarak bilinmesi gereken bir kural ya da tuzak çıktı (koda değil dalın notuna yaz)"
+          ],
+          "ne_zaman_degil": [
+            "Kod tabanı olmayan tek seferlik betik ya da sohbet içi örnek kod",
+            "Kullanıcı istemeden tüm repoya toplu not yazma (yalnız dokunduğun dallar)"
+          ],
+          "nasil": [
+            "Başlarken: `uv run --script ~/.claude/skills/dal-notlari/dal.py zincir <klasör>` ile kökten dala notları oku; geniş işte önce `... agac`",
+            "Yazarken: koda yorum/not ekleme; bir dal = bir iş, büyüyen dalı alt klasöre böl",
+            "Bitirirken: İçerik/Amaç/Kurallar'ı güncelle, yeni dal için `... iskelet <klasör>`, sonra `... kontrol` TAMAM olana kadar düzelt"
+          ],
+          "dogrula": "`dal.py kontrol` çıktısı `SONUÇ: TAMAM` ve değişen kodda yeni yorum yok."
+        }
+      ]
     },
     {
       "id": "replica-skill",

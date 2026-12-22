@@ -37,7 +37,7 @@ Komut satırından da alabilirsin:
 - **Yerel mi dış mı:** Yerel dosya/kod için yerleşik Read/Grep/Glob/Edit; internet, tarayıcı, dış servis ve belge dönüştürme için MCP araçları.
 - **Hata durumunda:** Araç hata verirse veya bağlı değilse aynı başlıktaki bir sonraki araca geç; listede araç kalmadıysa yerleşik araçları (WebSearch, WebFetch, Read, Grep) kullan. Aynı araçla 2 başarısız denemeden sonra kullanıcıya ne denediğini ve neyin başarısız olduğunu söyle.
 - **Anahtarlı/kotalı araçlar** (exa, tavily, firecrawl, github): gereksiz tekrar ve çok geniş sorgulardan kaçın; önce sorguyu daralt.
-- **Kod yorumu yazma:** Kod yazarken veya düzenlerken açıklama/yorum satırı (`# ...`, `// ...`, `<!-- ... -->`, docstring) EKLEME; kodun ne yaptığını koda not olarak yazma, gerekiyorsa kullanıcıya sohbette anlat. İstisna yalnızca çalışma için gerekli olanlar: dosyanın çalışmasını sağlayan başlıklar (shebang, `# /// script` bağımlılık bloğu, YAML frontmatter, lisans başlığı) ve araçların aradığı işaretler (örn. `repokurulum`). Var olan yorumlara dokunma; kullanıcı istemedikçe silme.
+- **Kod yorumu yazma:** Kod yazarken veya düzenlerken açıklama/yorum satırı (`# ...`, `// ...`, `<!-- ... -->`, docstring) EKLEME; kodun ne yaptığını koda not olarak yazma. Kalıcı bilinmesi gereken bilgi o klasörün `CLAUDE.md` dal notuna yazılır (dal-notlari skill'i kuruluysa onun kurallarıyla); geçici açıklamayı kullanıcıya sohbette anlat. İstisna yalnızca çalışma için gerekli olanlar: dosyanın çalışmasını sağlayan başlıklar (shebang, `# /// script` bağımlılık bloğu, YAML frontmatter, lisans başlığı) ve araçların aradığı işaretler (örn. `repokurulum`). Var olan yorumlara dokunma; kullanıcı istemedikçe silme.
 - **Kesinti koruması:** Uzun araştırma/kod işlerinde (3+ kaynak, 3+ dosya ya da alt ajan) proje klasöründe `.claude-is/<görev>.md` iş defteri tut (Hedef, Plan, Tamamlananlar, Bulgular+kaynak, Sıradaki) ve her adımdan sonra güncelle; alt ajana defter yolunu ver. Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; aynı web isteğini tekrarlama (yerel kayıttan gelir).
 - **GLM oturumu:** Durum satırında `[glm]` görünüyorsa model GLM'dir: yerleşik WebSearch kapalıdır, aramada DuckDuckGo/Tavily/Exa MCP kullan; görsel/ekran görüntüsü okumada zayıf kalabilir, gerekirse kullanıcıdan metin iste.
 
@@ -98,6 +98,9 @@ Komut satırından da alabilirsin:
 | Birbirine bağlı 3+ karar veya birden fazla geçerli çözüm var | **sequential-thinking** |
 | Zor, sebebi belirsiz hata | **sequential-thinking** |
 | Her kod yazma, düzeltme, refactor | **karpathy ilkeleri** |
+| Bir projede kod yazma, düzeltme ya da refactor işine başlarken (önce notları oku) | **dal-notlari skill'i (dal.py)** |
+| Dosya ya da klasör ekledin, sildin, taşıdın (notları güncelle) | **dal-notlari skill'i (dal.py)** |
+| Kalıcı olarak bilinmesi gereken bir kural ya da tuzak çıktı (koda değil dalın notuna yaz) | **dal-notlari skill'i (dal.py)** |
 | Yeni özellik, çok dosyalı değişiklik, zor hata | **superpowers** |
 | Araştırma 3'ten fazla kaynak/arama gerektiriyor | **kesinti koruması (iş defteri + yerel kayıt)** |
 | Kod işi 3'ten fazla dosya ya da birden çok adım sürüyor | **kesinti koruması (iş defteri + yerel kayıt)** |
@@ -367,7 +370,7 @@ Araçları bu sırayla değerlendir: github > github-<ad> MCP sunucuları
 
 ## Kod yazma davranışı ve iş akışı
 **Tetikleyici:** Her kod yazma, düzeltme, refactor isteği.
-Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > kesinti koruması (iş defteri + yerel kayıt) > claude-hesap > Claude sekmeleri > Windows Terminal > son pencereler (claude-geri)
+Araçları bu sırayla değerlendir: karpathy ilkeleri > dal-notlari skill'i (dal.py) > superpowers > kesinti koruması (iş defteri + yerel kayıt) > claude-hesap > Claude sekmeleri > Windows Terminal > son pencereler (claude-geri)
 
 ### 1. **karpathy ilkeleri**
 - **Amaç:** Her kod değişikliğinde uygulanacak 4 ilke.
@@ -375,40 +378,47 @@ Araçları bu sırayla değerlendir: karpathy ilkeleri > superpowers > kesinti k
 - **Nasıl:** Belirsizlikte varsayma, sor veya seçenekleri göster; İstenenden fazlasını yazma; en basit çözüm; Sadece işin gerektirdiği satırlara dokun; ilgisiz kodu değiştirme; Başarı ölçütünü (tercihen bir test) önce tanımla, sağlanana kadar devam et
 - **Doğrula:** Değişen her satır isteğe bağlanabilmeli; test/çalıştırma ile sonucu göster.
 
-### 2. **superpowers**
+### 2. **dal-notlari skill'i (dal.py)**
+- **Amaç:** Kodu yorumsuz tutup her klasörün bilgisini o klasörün CLAUDE.md notunda hiyerarşik olarak yönetmek.
+- **Ne zaman:** Bir projede kod yazma, düzeltme ya da refactor işine başlarken (önce notları oku); Dosya ya da klasör ekledin, sildin, taşıdın (notları güncelle); Kalıcı olarak bilinmesi gereken bir kural ya da tuzak çıktı (koda değil dalın notuna yaz)
+- **Ne zaman değil:** Kod tabanı olmayan tek seferlik betik ya da sohbet içi örnek kod; Kullanıcı istemeden tüm repoya toplu not yazma (yalnız dokunduğun dallar)
+- **Nasıl:** Başlarken: `uv run --script ~/.claude/skills/dal-notlari/dal.py zincir <klasör>` ile kökten dala notları oku; geniş işte önce `... agac`; Yazarken: koda yorum/not ekleme; bir dal = bir iş, büyüyen dalı alt klasöre böl; Bitirirken: İçerik/Amaç/Kurallar'ı güncelle, yeni dal için `... iskelet <klasör>`, sonra `... kontrol` TAMAM olana kadar düzelt
+- **Doğrula:** `dal.py kontrol` çıktısı `SONUÇ: TAMAM` ve değişen kodda yeni yorum yok.
+
+### 3. **superpowers**
 - **Amaç:** Büyük işler için süreç skill'leri.
 - **Ne zaman:** Yeni özellik, çok dosyalı değişiklik, zor hata
 - **Ne zaman değil:** Tek satırlık/küçük değişiklikler
 - **Nasıl:** Beyin fırtınası → plan yazma → test önce → sistematik hata ayıklama → kod inceleme
 - **Doğrula:** Planın her maddesi tamamlandı ve testler geçiyor.
 
-### 3. **kesinti koruması (iş defteri + yerel kayıt)**
+### 4. **kesinti koruması (iş defteri + yerel kayıt)**
 - **Amaç:** Uzun araştırma ve kod işlerinde internet kesintisinde işin baştan başlamasını ve token israfını önlemek.
 - **Ne zaman:** Araştırma 3'ten fazla kaynak/arama gerektiriyor; Kod işi 3'ten fazla dosya ya da birden çok adım sürüyor; Alt ajan (Agent) başlatılıyor; Bağlantı koptuktan sonra devam ediliyor
 - **Ne zaman değil:** Birkaç araç çağrısıyla bitecek kısa iş
 - **Nasıl:** İşe başlarken proje klasöründe `.claude-is/<görev>.md` iş defteri aç: Hedef, Plan, Tamamlananlar, Bulgular (kaynaklı), Sıradaki; her adımdan sonra güncelle; Alt ajana görevi verirken defter yolunu da ver; çok kaynaklı araştırmayı `arastirmaci` ajanına ver; Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; yarım kalan ajana yeni ajan açma, SendMessage ile 'kaldığın yerden devam et' de; Aynı URL/aramayı tekrar isteme; istenirse sistem yerel kaydı verir (`ClaudeProjeler\.kayit`); kayıt eskiyse girdiye `[yenile]` ekle
 - **Doğrula:** Defterdeki 'Sıradaki' ile gerçekte yapılan aynı olmalı; aynı kaynağın iki kez çekilmediğini kayıt defterinden (`ClaudeProjeler\.kayit\defter`) kontrol et.
 
-### 4. **claude-hesap**
+### 5. **claude-hesap**
 - **Amaç:** Birden fazla Claude hesabı arasında geçiş (her hesabın ayrı girişi ve limiti, ortak araçlar ve konuşma geçmişi).
 - **Ne zaman:** Kullanıcı başka bir hesapla çalışmak istiyor ya da bir hesabın kullanım limiti doldu ve başka hesabı var
 - **Ne zaman değil:** Tek hesap varken; limit dolduğunda başka hesap yoksa limit-devam bekler
 - **Nasıl:** Kullanıcıya yeni terminalde `claude-hesap <ad>` (ya da ClaudeAc.bat ile hesap seçmesini) söyle; aynı klasörde `/resume` ile bu konuşmaya devam edilir (konuşma geçmişi ortak); Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır
 - **Doğrula:** Durum satırının başında [hesap-adı] görünmeli; /status ile giriş yapılan hesabı kontrol et.
 
-### 5. **Claude sekmeleri**
+### 6. **Claude sekmeleri**
 - **Amaç:** Birden çok Claude konuşmasını Windows Terminal sekmelerinde paralel yürütmek.
 - **Ne zaman:** Kullanıcı aynı anda birden çok konuşma/iş istiyor
 - **Nasıl:** Yeni sekme (Ctrl+Shift+T / +) = ClaudeAc menüsü: klasör, sonra konuşma seçimi; her sekme ayrı konuşma; Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır)
 - **Doğrula:** Sekme başlığında 'Claude - <hesap>' görünmeli.
 
-### 6. **Windows Terminal**
+### 7. **Windows Terminal**
 - **Amaç:** Claude'u sekmelerde çalıştırmak için terminal.
 - **Ne zaman:** Kullanıcı birden çok Claude konuşmasını sekmelerde açmak istiyor
 - **Nasıl:** Yeni sekme: Ctrl+Shift+T ya da + düğmesi; profil menüsü: + yanındaki ok
 - **Doğrula:** Sekme açılınca Claude başlamalı.
 
-### 7. **son pencereler (claude-geri)**
+### 8. **son pencereler (claude-geri)**
 - **Amaç:** Kapanan Claude/GLM pencerelerini (bilgisayar ya da pencere kapanması) aynı konuşma, klasör ve hesapla geri açmak.
 - **Ne zaman:** Kullanıcı bilgisayar kapandıktan sonra kaldığı konuşmalara dönmek istiyor; Kullanıcı yanlışlıkla kapanan terminal sekmesini geri istiyor
 - **Ne zaman değil:** Yalnızca bu klasördeki son konuşmaya devam edilecekse: ClaudeAc menüsündeki 'son konuşmaya devam' ya da `claude --continue` yeter

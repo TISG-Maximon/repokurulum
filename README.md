@@ -118,6 +118,11 @@ Claude Code'a yetenek eklemenin 4 yolu var; bu repo dördünü de kullanır:
 
 ### 2.4 CLAUDE.md
 - Proje kökündeki kalıcı talimat dosyası; her oturumda otomatik okunur. "Bu repoda şöyle çalış" kurallarını buraya yazarsın.
+- **Dal notları** (`dal-notlari` bileşeni): Kod tamamen yorumsuz kalır. Her klasörün (dalın) amacı, içeriği ve kuralları o klasördeki `CLAUDE.md` notunda durur.
+  - Claude yazmaya başlamadan önce kökten dala kadar notları okur (`dal.py zincir`).
+  - İş bitince notları günceller ve `dal.py kontrol` ile denetler: notu olmayan dal, listede olup diskte olmayan dosya, koda eklenmiş yorum.
+  - Notlar yalnız `.md` dosyasıdır; ürünü ve derlemeyi etkilemez.
+  - Elle kullanım, proje klasöründe: `uv run --script ~/.claude/skills/dal-notlari/dal.py agac` ya da `... kontrol --hepsi`.
 
 ### 2.5 graphify akışı
 ```
