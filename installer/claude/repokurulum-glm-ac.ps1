@@ -28,6 +28,7 @@ function Read-Ayar {
             foreach ($p in $j.PSObject.Properties) { $a[$p.Name] = $p.Value }
         } catch { }
     }
+    foreach ($ad in 'modeller', 'bilinen') { $a[$ad] = @(@($a[$ad]) | Where-Object { $_ } | ForEach-Object { [string]$_ } | Where-Object { $_.Trim() }) }
     return $a
 }
 function Save-Ayar($a) { [IO.File]::WriteAllText($AyarDosya, ($a | ConvertTo-Json -Depth 5), $Utf8) }

@@ -1239,7 +1239,10 @@ function Read-GlmAyar {
     $a = $null
     if (Test-Path -LiteralPath $script:GlmAyarYolu) { try { $a = [IO.File]::ReadAllText($script:GlmAyarYolu) | ConvertFrom-Json } catch { } }
     $liste = @('glm-5.4', 'glm-5.3', 'glm-5.3-flash')
-    if ($a -and @($a.modeller).Count -gt 0) { $liste = @($a.modeller) }
+    if ($a) {
+        $kayitli = @(@($a.modeller) | Where-Object { $_ } | ForEach-Object { [string]$_ } | Where-Object { $_.Trim() })
+        if ($kayitli.Count -gt 0) { $liste = $kayitli }
+    }
     [void]$cmbModel.Items.AddRange([object[]]$liste)
     $cmbModel.Text = if ($a -and $a.model) { [string]$a.model } else { $liste[0] }
     $e = if ($a -and $a.efor) { [string]$a.efor } else { 'medium' }

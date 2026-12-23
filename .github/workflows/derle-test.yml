@@ -724,11 +724,16 @@ jobs:
         timeout-minutes: 5
         run: |
           $env:REPOKURULUM_ARAYUZ_TEST = '1'
+          $ga = "$env:LOCALAPPDATA\RepoKurulum\glm-ayar.json"
+          if (Test-Path $ga) { Copy-Item $ga "$ga.yedek" -Force }
+          New-Item -ItemType Directory -Force (Split-Path $ga) | Out-Null
+          [IO.File]::WriteAllText($ga, '{"model":"","efor":"medium","modeller":[null,"",null],"bilinen":null,"kontrol":""}')
           $p = Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',"`"$PWD\installer\RepoKurulum.ps1`"" -PassThru -Wait
           $log = Get-ChildItem "$env:LOCALAPPDATA\RepoKurulum\logs\*.log" | Sort-Object LastWriteTime | Select-Object -Last 1
           Get-Content $log.FullName | Write-Host
           if (-not (Select-String -Path $log.FullName -Pattern 'ARAYUZ_OK' -Quiet)) { Write-Host '::error::Arayuz acilmadi'; exit 1 }
           if (-not (Select-String -Path $log.FullName -Pattern 'Son Pencereleri Ac \(\d+\)' -Quiet)) { Write-Host '::error::Son Pencereleri Ac sayisi gosterilmedi'; exit 1 }
+          if (Test-Path "$ga.yedek") { Move-Item "$ga.yedek" $ga -Force }
           if (Select-String -Path $log.FullName -Pattern 'Beklenmeyen hata|\[HATA\]' -Quiet) { Write-Host '::error::Arayuzde hata'; exit 1 }
 
       - name: Tek satirlik baslatma (bootstrap) - bu commit ile, bosluklu kullanici yolu
