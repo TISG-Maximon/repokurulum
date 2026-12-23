@@ -500,7 +500,6 @@ jobs:
           TEST_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = 'Continue'
-          $OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
           $b = "$env:USERPROFILE\.claude\repokurulum-github.ps1"
           & powershell -NoProfile -ExecutionPolicy Bypass -File $b -GitKur
           $h = @(git config --global --get-all credential.https://github.com.helper)
@@ -512,14 +511,20 @@ jobs:
           $es = "$env:LOCALAPPDATA\RepoKurulum\github-repo-hesap.json"; Remove-Item $es -ErrorAction SilentlyContinue
           $env:GCM_INTERACTIVE = 'never'; $env:GIT_TERMINAL_PROMPT = '0'
           $hata = @()
-          $c1 = ("protocol=https`nhost=github.com`npath=TISG-Maximon/repokurulum.git`n`n" | git credential fill 2>&1 | Out-String)
+          function Invoke-Kimlik([string]$Islem, [string]$Girdi) {
+            $f = Join-Path $env:RUNNER_TEMP 'kimlik-girdi.txt'
+            [IO.File]::WriteAllText($f, $Girdi, (New-Object System.Text.UTF8Encoding($false)))
+            return (& cmd /d /c "git credential $Islem < `"$f`" 2>&1" | Out-String)
+          }
+          $c1 = Invoke-Kimlik fill "protocol=https`nhost=github.com`npath=TISG-Maximon/repokurulum.git`n`n"
           Write-Host ($c1 -replace 'password=.*', 'password=***')
           if ($c1 -notmatch 'username=dogru-hesap' -or $c1 -notmatch ('password=' + [regex]::Escape($env:TEST_TOKEN))) { $hata += 'erisimi olan hesap secilmedi' }
           if (-not (Test-Path $es) -or (Get-Content $es -Raw) -notmatch '"tisg-maximon/repokurulum":\s*"dogru-hesap"') { $hata += 'repo-hesap eslemesi kaydedilmedi' }
-          $c2 = ("protocol=https`nhost=github.com`npath=TISG-Maximon/olmayan-repo-xyz.git`n`n" | git credential fill 2>&1 | Out-String)
+          $c2 = Invoke-Kimlik fill "protocol=https`nhost=github.com`npath=TISG-Maximon/olmayan-repo-xyz.git`n`n"
+          Write-Host ($c2 -replace 'password=.*', 'password=***')
           if ($c2 -notmatch 'username=TISG-Maximon') { $hata += 'erisim bulunamayinca sahiple ayni adli hesap secilmedi' }
-          "protocol=https`nhost=github.com`npath=TISG-Maximon/repokurulum.git`nusername=dogru-hesap`npassword=x`n`n" | git credential reject 2>&1 | Out-Null
-          if ((Get-Content $es -Raw) -match 'tisg-maximon/repokurulum') { $hata += 'reddedilen kimlik eslemeden silinmedi' }
+          [void](Invoke-Kimlik reject "protocol=https`nhost=github.com`npath=TISG-Maximon/repokurulum.git`nusername=dogru-hesap`npassword=x`n`n")
+          if ((Test-Path $es) -and (Get-Content $es -Raw) -match 'tisg-maximon/repokurulum') { $hata += 'reddedilen kimlik eslemeden silinmedi' }
           foreach ($k in $ek.Keys) { [Environment]::SetEnvironmentVariable($k, $null, 'User') }
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
           Write-Host 'OK'
