@@ -143,16 +143,24 @@ function Invoke-Kimlik([string]$Islem) {
     if (-not $h -or -not $h.Giris) { return }
     [Console]::Out.Write("username=" + $h.Giris + "`npassword=" + $h.Token + "`n")
 }
+function Invoke-Git([string]$Argumanlar) {
+    $g = (Get-Command git -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    $psi = New-Object System.Diagnostics.ProcessStartInfo($g, $Argumanlar)
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $p = [System.Diagnostics.Process]::Start($psi)
+    [void]$p.StandardOutput.ReadToEnd(); [void]$p.StandardError.ReadToEnd()
+    $p.WaitForExit()
+    return $p.ExitCode
+}
 function Set-GitKimlik {
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return 'git yok' }
-    $yardimci = '!powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$USERPROFILE/.claude/repokurulum-github.ps1" -Kimlik'
     $k = 'credential.https://github.com.helper'
-    & git config --global --unset-all $k 2>&1 | Out-Null
-    & git config --global --add $k '' 2>&1 | Out-Null
-    & git config --global --add $k $yardimci 2>&1 | Out-Null
-    & git credential-manager --version 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) { & git config --global --add $k 'manager' 2>&1 | Out-Null }
-    & git config --global credential.https://github.com.useHttpPath true 2>&1 | Out-Null
+    [void](Invoke-Git "config --global --unset-all $k")
+    [void](Invoke-Git "config --global --add $k `"`"")
+    [void](Invoke-Git ("config --global --add $k `"!powershell.exe -NoProfile -ExecutionPolicy Bypass -File \`"`$USERPROFILE/.claude/repokurulum-github.ps1\`" -Kimlik`""))
+    if ((Invoke-Git 'credential-manager --version') -eq 0) { [void](Invoke-Git "config --global --add $k manager") }
+    [void](Invoke-Git 'config --global credential.https://github.com.useHttpPath true')
     return 'git kimlik yardimcisi ayarlandi'
 }
 
