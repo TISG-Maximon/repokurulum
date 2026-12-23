@@ -16,7 +16,7 @@ Amaç: kurulumun kullanıcının `~/.claude` (ve `~/.local/bin`) klasörüne kop
 - `repokurulum-oturum.ps1` — son pencereleri hatırla: oturum kaydı, liste penceresi, `wt` ile geri açma, açılışta soru
 - `repokurulum-oturum.vbs` — açılış sorusunu pencere göstermeden başlatır
 - `claude-geri.cmd` — `claude-geri` komutu (`-Liste`, `-Ac son`)
-- `repokurulum-github.ps1` — çoklu GitHub hesabı penceresi: token doğrulama, `github-<ad>` MCP kayıtları
+- `repokurulum-github.ps1` — çoklu GitHub hesabı: pencere, token doğrulama, `github-<ad>` MCP kayıtları; `-Kimlik` git kimlik yardımcısı (repoya göre hesabı kendisi seçer), `-GitKur` git ayarı
 - `github-hesap.cmd` — `github-hesap` komutu
 - `glm-kod.cmd` — GLM ile tek seferlik Claude Code (cmd)
 - `glm-kod` — aynısı, Git Bash/Mac için
@@ -28,6 +28,7 @@ Amaç: kurulumun kullanıcının `~/.claude` (ve `~/.local/bin`) klasörüne kop
 - Her dosyanın ilk satırlarında `repokurulum` işareti bulunur; yoksa kurulum güncelleyemez.
 - Yeni dosya `bilesenler.json`'da bir bileşenin `dosya-kopyala` adımına eklenmeden kullanıcıya gitmez.
 - Kancalar `hook-ekle` ile `settings.json`'a yazılır; SessionEnd varsayılan süresi kısa olduğundan `timeout` verilir.
+- GitHub hesap seçimi kullanıcıya sorulmaz: git için `credential.https://github.com.helper` listesi `''` + `repokurulum-github.ps1 -Kimlik` (+ varsa `manager`) ve `useHttpPath=true`; hesap sırası repo eşlemesi (`%LOCALAPPDATA%\RepoKurulum\github-repo-hesap.json`) → repoya yazabilen → okuyabilen → adı sahiple aynı olan. Yardımcı stdout'a yalnız `username=`/`password=` yazar; başka çıktı git'i bozar.
 - `REPOKURULUM_GLM=1` olan GLM oturumları Claude'a ait kancaları (oturum kaydı, bağlantı devamı) atlar.
 
 ## Bağlantılar

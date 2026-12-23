@@ -353,7 +353,7 @@ Araçları bu sırayla değerlendir: github > github-<ad> MCP sunucuları
 - **Amaç:** Birden fazla GitHub hesabında issue/PR/CI/kod işleri.
 - **Ne zaman:** Birden fazla github* MCP sunucusu var ve istek belirli bir hesabın reposuyla ilgili
 - **Ne zaman değil:** Tek GitHub hesabı varsa (sadece `github`)
-- **Nasıl:** Repo sahibine göre doğru sunucuyu seç (`mcp__github-<ad>__...`); hangi sunucunun hangi kullanıcıya ait olduğunu bilmiyorsan her birinde `get_me` çağır ve eşleştir; Bir sunucu 404/erişim yok derse aynı isteği diğer GitHub sunucularıyla dene; Hesap ekleme/silme: kullanıcıya Repo Kurulum > 'GitHub Hesapları' ya da terminalde `github-hesap` de
+- **Nasıl:** Kullanıcıya hangi GitHub hesabını kullanacağını SORMA; hesabı reponun kendisinden belirle; Hesabı bul: `git remote get-url origin` ile `sahip/repo`yu al; `%LOCALAPPDATA%\RepoKurulum\github-repo-hesap.json` bu repo için hesabı tutuyorsa onu kullan; yoksa adı sahiple aynı olan hesabı, o da yoksa her `github-<ad>` sunucusunda `get_me` ile kullanıcıları eşleştirip repoya erişebileni seç; Bir sunucu 404/erişim yok derse aynı isteği diğer GitHub sunucularıyla dene; çalışanı kullanmaya devam et; git push/pull/fetch için hesap seçme: git kimlik yardımcısı (github-hesap kurulumu ayarlar) doğru hesabın token'ını kendisi verir; `git credential-manager` hesap penceresi açılırsa kullanıcıya Repo Kurulum > 'GitHub Hesapları'nı bir kez açıp kapatmasını söyle (ayarı yeniler); Hesap ekleme/silme: kullanıcıya Repo Kurulum > 'GitHub Hesapları' ya da terminalde `github-hesap` de
 - **Doğrula:** İşlem yaptığın hesabı ve repoyu kullanıcıya açıkça yaz (örn. 'github-is: firma/repo').
 
 > Not: Yerel dosyaları okumak/yazmak ve commit/push için GitHub MCP değil yerel git ve dosya araçlarını kullan.

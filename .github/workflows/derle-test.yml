@@ -494,6 +494,36 @@ jobs:
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.claude\repokurulum-github.ps1" -Liste
           exit 0
 
+      - name: GitHub hesabi otomatik secimi (git kimlik yardimcisi, pencere yok)
+        shell: powershell
+        env:
+          TEST_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+          $b = "$env:USERPROFILE\.claude\repokurulum-github.ps1"
+          & powershell -NoProfile -ExecutionPolicy Bypass -File $b -GitKur
+          $h = @(git config --global --get-all credential.https://github.com.helper)
+          Write-Host ($h -join ' | ')
+          if ($h.Count -lt 2 -or $h[0] -ne '' -or $h[1] -notlike '*repokurulum-github.ps1*-Kimlik') { Write-Host '::error::git kimlik yardimcisi ayarlanmadi'; exit 1 }
+          if ((git config --global --get credential.https://github.com.useHttpPath) -ne 'true') { Write-Host '::error::useHttpPath yok'; exit 1 }
+          $ek = @{ 'GITHUB_PAT_GITHUB_YANLIS' = 'gecersiz_123'; 'GITHUB_GIRIS_GITHUB_YANLIS' = 'yanlis-hesap'; 'GITHUB_PAT_GITHUB_DOGRU' = $env:TEST_TOKEN; 'GITHUB_GIRIS_GITHUB_DOGRU' = 'dogru-hesap'; 'GITHUB_PAT_GITHUB_SAHIP' = 'sahte_456'; 'GITHUB_GIRIS_GITHUB_SAHIP' = 'TISG-Maximon' }
+          foreach ($k in $ek.Keys) { [Environment]::SetEnvironmentVariable($k, $ek[$k], 'User') }
+          $es = "$env:LOCALAPPDATA\RepoKurulum\github-repo-hesap.json"; Remove-Item $es -ErrorAction SilentlyContinue
+          $env:GCM_INTERACTIVE = 'never'; $env:GIT_TERMINAL_PROMPT = '0'
+          $hata = @()
+          $c1 = ("protocol=https`nhost=github.com`npath=TISG-Maximon/repokurulum.git`n`n" | git credential fill 2>&1 | Out-String)
+          Write-Host ($c1 -replace 'password=.*', 'password=***')
+          if ($c1 -notmatch 'username=dogru-hesap' -or $c1 -notmatch ('password=' + [regex]::Escape($env:TEST_TOKEN))) { $hata += 'erisimi olan hesap secilmedi' }
+          if (-not (Test-Path $es) -or (Get-Content $es -Raw) -notmatch '"tisg-maximon/repokurulum":\s*"dogru-hesap"') { $hata += 'repo-hesap eslemesi kaydedilmedi' }
+          $c2 = ("protocol=https`nhost=github.com`npath=TISG-Maximon/olmayan-repo-xyz.git`n`n" | git credential fill 2>&1 | Out-String)
+          if ($c2 -notmatch 'username=TISG-Maximon') { $hata += 'erisim bulunamayinca sahiple ayni adli hesap secilmedi' }
+          "protocol=https`nhost=github.com`npath=TISG-Maximon/repokurulum.git`nusername=dogru-hesap`npassword=x`n`n" | git credential reject 2>&1 | Out-Null
+          if ((Get-Content $es -Raw) -match 'tisg-maximon/repokurulum') { $hata += 'reddedilen kimlik eslemeden silinmedi' }
+          foreach ($k in $ek.Keys) { [Environment]::SetEnvironmentVariable($k, $null, 'User') }
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+
       - name: ClaudeAc.bat (kuru calisma)
         shell: cmd
         run: |

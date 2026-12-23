@@ -1,5 +1,5 @@
 # repokurulum
-param([switch]$Liste, [string]$Ekle, [string]$Sil)
+param([switch]$Liste, [string]$Ekle, [string]$Sil, [string]$Kimlik, [switch]$GitKur)
 $ErrorActionPreference = 'Continue'
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 $McpUrl = 'https://api.githubcopilot.com/mcp/'
@@ -45,6 +45,7 @@ function Add-Hesap([string]$Ad, [string]$Token) {
     [Environment]::SetEnvironmentVariable('GITHUB_PAT_' + $anahtar, $Token, 'User')
     [Environment]::SetEnvironmentVariable('GITHUB_GIRIS_' + $anahtar, $login, 'User')
     if (Get-Command gh -ErrorAction SilentlyContinue) { $Token | & gh auth login --with-token --hostname github.com 2>&1 | Out-Null }
+    Set-GitKimlik | Out-Null
     return "OK: $mcp -> $login"
 }
 function Remove-Hesap([string]$Mcp) {
@@ -54,6 +55,109 @@ function Remove-Hesap([string]$Mcp) {
     [Environment]::SetEnvironmentVariable('GITHUB_GIRIS_' + $anahtar, $null, 'User')
     return "Silindi: $Mcp"
 }
+
+$EslemeYolu = Join-Path $env:LOCALAPPDATA 'RepoKurulum\github-repo-hesap.json'
+function Get-TokenHesaplari {
+    $liste = @(); $gorulen = @{}
+    $ortam = [Environment]::GetEnvironmentVariables('User')
+    foreach ($ad in @($ortam.Keys | Sort-Object)) {
+        if ($ad -notmatch '^GITHUB_PAT(_.+)?$') { continue }
+        $tok = [string]$ortam[$ad]
+        if (-not $tok -or $gorulen.ContainsKey($tok)) { continue }
+        $gorulen[$tok] = $true
+        $giris = ''
+        if ($Matches[1]) { $giris = [string]$ortam['GITHUB_GIRIS' + $Matches[1]] }
+        $liste += [pscustomobject]@{ Token = $tok; Giris = $giris }
+    }
+    return $liste
+}
+function Read-Esleme {
+    try { if (Test-Path -LiteralPath $EslemeYolu) { return ([IO.File]::ReadAllText($EslemeYolu) | ConvertFrom-Json) } } catch { }
+    return (New-Object PSObject)
+}
+function Save-Esleme($e) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $EslemeYolu) | Out-Null
+    [IO.File]::WriteAllText($EslemeYolu, ($e | ConvertTo-Json -Depth 4), $Utf8)
+}
+function Get-Giris($h) {
+    if ($h.Giris) { return $h.Giris }
+    $l = Test-Token $h.Token
+    if ($l) { $h.Giris = $l }
+    return $h.Giris
+}
+function Get-RepoErisim([string]$Token, [string]$Repo) {
+    try {
+        $r = Invoke-RestMethod -Uri ('https://api.github.com/repos/' + $Repo) -Headers @{ Authorization = "Bearer $Token"; 'User-Agent' = 'repokurulum' } -TimeoutSec 15
+        if ($r.permissions -and $r.permissions.push) { return 2 }
+        return 1
+    } catch { return 0 }
+}
+function Find-Hesap([string]$Repo, [string]$Kullanici) {
+    $hesaplar = @(Get-TokenHesaplari)
+    if ($hesaplar.Count -eq 0) { return $null }
+    if ($Kullanici) {
+        foreach ($h in $hesaplar) { if ((Get-Giris $h) -ieq $Kullanici) { return $h } }
+        return $null
+    }
+    if ($hesaplar.Count -eq 1) { [void](Get-Giris $hesaplar[0]); return $hesaplar[0] }
+    if (-not $Repo) { return $null }
+    $anahtar = $Repo.ToLower()
+    $e = Read-Esleme
+    $kayitli = [string]$e.$anahtar
+    if ($kayitli) { foreach ($h in $hesaplar) { if ((Get-Giris $h) -ieq $kayitli) { return $h } } }
+    $sahip = ($Repo -split '/')[0]
+    $sirali = @($hesaplar | Where-Object { (Get-Giris $_) -ieq $sahip }) + @($hesaplar | Where-Object { (Get-Giris $_) -ine $sahip })
+    $okuyan = $null; $secilen = $null
+    foreach ($h in $sirali) {
+        $d = Get-RepoErisim $h.Token $Repo
+        if ($d -eq 2) { $secilen = $h; break }
+        if ($d -eq 1 -and -not $okuyan) { $okuyan = $h }
+    }
+    if (-not $secilen) { $secilen = $okuyan }
+    if (-not $secilen) { $secilen = @($hesaplar | Where-Object { $_.Giris -ieq $sahip })[0] }
+    if ($secilen -and (Get-Giris $secilen)) {
+        $e | Add-Member -NotePropertyName $anahtar -NotePropertyValue $secilen.Giris -Force
+        Save-Esleme $e
+    }
+    return $secilen
+}
+function Invoke-Kimlik([string]$Islem) {
+    $alan = @{}
+    foreach ($satir in ([Console]::In.ReadToEnd() -split "`r?`n")) {
+        $i = $satir.IndexOf('=')
+        if ($i -gt 0) { $alan[$satir.Substring(0, $i)] = $satir.Substring($i + 1) }
+    }
+    if ($alan['host'] -ne 'github.com') { return }
+    $repo = ([string]$alan['path']).Trim('/') -replace '\.git$', ''
+    if ($repo) { $repo = (($repo -split '/')[0..1]) -join '/' }
+    if ($Islem -eq 'erase') {
+        if ($repo) {
+            $e = Read-Esleme
+            $anahtar = $repo.ToLower()
+            if ($e.PSObject.Properties[$anahtar]) { $e.PSObject.Properties.Remove($anahtar); Save-Esleme $e }
+        }
+        return
+    }
+    if ($Islem -ne 'get') { return }
+    $h = Find-Hesap $repo ([string]$alan['username'])
+    if (-not $h -or -not $h.Giris) { return }
+    [Console]::Out.Write("username=" + $h.Giris + "`npassword=" + $h.Token + "`n")
+}
+function Set-GitKimlik {
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return 'git yok' }
+    $yardimci = '!powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$USERPROFILE/.claude/repokurulum-github.ps1" -Kimlik'
+    $k = 'credential.https://github.com.helper'
+    & git config --global --unset-all $k 2>&1 | Out-Null
+    & git config --global --add $k '' 2>&1 | Out-Null
+    & git config --global --add $k $yardimci 2>&1 | Out-Null
+    & git credential-manager --version 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) { & git config --global --add $k 'manager' 2>&1 | Out-Null }
+    & git config --global credential.https://github.com.useHttpPath true 2>&1 | Out-Null
+    return 'git kimlik yardimcisi ayarlandi'
+}
+
+if ($Kimlik) { Invoke-Kimlik $Kimlik; exit 0 }
+if ($GitKur) { Write-Output (Set-GitKimlik); exit 0 }
 
 if ($Liste) { Get-Hesaplar | ForEach-Object { '{0}  {1}' -f $_.Ad, $_.Kullanici }; exit 0 }
 if ($Sil) { Remove-Hesap $Sil; exit 0 }
@@ -117,4 +221,5 @@ $bSil.add_Click({
 $f.Controls.AddRange(@($bilgi, $lv, $e1, $tAd, $e2, $tTok, $link, $izin, $bEkle, $bSil, $bKapat, $durum))
 $f.CancelButton = $bKapat
 Update-Liste
+Set-GitKimlik | Out-Null
 [void]$f.ShowDialog()

@@ -1,5 +1,5 @@
 {
-  "surum": "1.23.0",
+  "surum": "1.24.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -1047,7 +1047,7 @@
       "kategori": "4. Kod ve repo",
       "lisans": "MIT",
       "repo": "https://github.com/github/github-mcp-server",
-      "aciklama": "Her GitHub hesabini ayri MCP sunucusu olarak ekler (github-<ad>); Claude, Claude hesaplari ve GLM hepsini ayni anda gorur. Ekle/sil: Repo Kurulum > 'GitHub Hesaplari' ya da terminalde github-hesap",
+      "aciklama": "Her GitHub hesabini ayri MCP sunucusu olarak ekler (github-<ad>); Claude, Claude hesaplari ve GLM hepsini ayni anda gorur. Ekle/sil: Repo Kurulum > 'GitHub Hesaplari' ya da terminalde github-hesap. git push/pull'da hesap secme penceresi cikmaz: reponun sahibine ve erisime gore dogru hesap kendiliginden secilir",
       "varsayilan": false,
       "gerekir": [
         "claude"
@@ -1068,6 +1068,10 @@
             "tur": "dosya-kopyala",
             "kaynak": "installer/claude/github-hesap.cmd",
             "hedef": "%USERPROFILE%\\.local\\bin\\github-hesap.cmd"
+          },
+          {
+            "tur": "ps",
+            "komut": "& (Join-Path $env:USERPROFILE '.claude\\repokurulum-github.ps1') -GitKur"
           }
         ]
       ],
@@ -1085,8 +1089,10 @@
             "Tek GitHub hesabı varsa (sadece `github`)"
           ],
           "nasil": [
-            "Repo sahibine göre doğru sunucuyu seç (`mcp__github-<ad>__...`); hangi sunucunun hangi kullanıcıya ait olduğunu bilmiyorsan her birinde `get_me` çağır ve eşleştir",
-            "Bir sunucu 404/erişim yok derse aynı isteği diğer GitHub sunucularıyla dene",
+            "Kullanıcıya hangi GitHub hesabını kullanacağını SORMA; hesabı reponun kendisinden belirle",
+            "Hesabı bul: `git remote get-url origin` ile `sahip/repo`yu al; `%LOCALAPPDATA%\\RepoKurulum\\github-repo-hesap.json` bu repo için hesabı tutuyorsa onu kullan; yoksa adı sahiple aynı olan hesabı, o da yoksa her `github-<ad>` sunucusunda `get_me` ile kullanıcıları eşleştirip repoya erişebileni seç",
+            "Bir sunucu 404/erişim yok derse aynı isteği diğer GitHub sunucularıyla dene; çalışanı kullanmaya devam et",
+            "git push/pull/fetch için hesap seçme: git kimlik yardımcısı (github-hesap kurulumu ayarlar) doğru hesabın token'ını kendisi verir; `git credential-manager` hesap penceresi açılırsa kullanıcıya Repo Kurulum > 'GitHub Hesapları'nı bir kez açıp kapatmasını söyle (ayarı yeniler)",
             "Hesap ekleme/silme: kullanıcıya Repo Kurulum > 'GitHub Hesapları' ya da terminalde `github-hesap` de"
           ],
           "dogrula": "İşlem yaptığın hesabı ve repoyu kullanıcıya açıkça yaz (örn. 'github-is: firma/repo')."
