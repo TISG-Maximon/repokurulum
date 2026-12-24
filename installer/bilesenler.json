@@ -1,7 +1,17 @@
 {
-  "surum": "1.27.0",
-  "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
+  "surum": "1.28.0",
+  "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; kurulum bunlardan kurulu araclarin kurallarini ~/.claude/rules/repokurulum-arac-kurallari.md dosyasina kendiliginden yazar (Claude her konusmada okur; CLAUDE.md'ye dokunulmaz). Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
+  "kural_dosyasi": "rules/repokurulum-arac-kurallari.md",
+  "kural_dosya_ust": [
+    "<!-- repokurulum: Bu dosyayı Repo Kurulum her kurulumda ve açılışta kendiliğinden yeniden yazar; elle değiştirme. Kendi ve projeye özel notların CLAUDE.md'de kalır, bu dosyayla çakışmaz. -->",
+    "# Repo Kurulum kuralları (sürüm {surum})",
+    "",
+    "**Başlarken (zorunlu):** Bu dosya bu bilgisayarda kurulu araçları ne zaman ve nasıl kullanacağını anlatır ve her konuşmada kendiliğinden yüklenir. Bir konuşmadaki **ilk cevabının ilk satırına** `✓ Repo Kurulum kuralları okundu (sürüm {surum})` yaz, sonra işe başla. Bu satırı aynı konuşmada tekrarlama; alt ajan olarak çalışıyorsan hiç yazma.",
+    "",
+    "**Öncelik:** Kullanıcının açık isteği ve projenin kendi `CLAUDE.md` / dal notları bu dosyadan önce gelir; çelişirse onları izle. Bu dosyaya not yazma; kalıcı notlar `CLAUDE.md`'ye ya da dal notlarına gider.",
+    ""
+  ],
   "genel_kurallar": [
     "**Karar süreci (her istekte bu sırayla):** (1) İsteğin amacını ve gerektirdiği eylemleri çıkar (örn. \"bu PDF'teki tabloyu al, güncel fiyatlarla karşılaştır\" → belge okuma + web araması). (2) Her eylemi aşağıdaki **Hızlı eşleme** tablosunda bul; koşulu tutan aracı seç. (3) Aracın **Ne zaman değil** satırı tutuyorsa aynı başlıktaki bir sonrakine geç. (4) Eylemleri sırayla uygula, her sonucu **Doğrula** satırına göre kontrol et. (5) Ancak sonra cevap ver.",
     "**Proaktif ol:** Bir aracın Ne zaman koşulu tutuyorsa kullanıcı adını söylemese de kullan. Kullanıcı bir aracı adıyla isterse her zaman onu kullan.",

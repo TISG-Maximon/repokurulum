@@ -10,6 +10,7 @@ Amaç: kurulumun kendisi; ne kurulacağı `bilesenler.json`'da, nasıl kurulaca�
 - `mac/` — Mac motoru (`bilesenler.json`'u okur)
 
 ## Kurallar
+- Araç seçim kuralları kurulu bileşenlerden üretilip `~/.claude/rules/repokurulum-arac-kurallari.md`'ye yazılır (`Write-KuralDosyasi`: açılışta, kurulum sonunda, sessiz kurulumda). Başlık ve "okundu" talimatı `bilesenler.json` `kural_dosya_ust`'ta. `CLAUDE.md`'ye yazılmaz; eski yapıştırılmış bölüm yalnız kullanıcı onayıyla, yedek alınarak silinir (`Remove-EskiKuralBolumu`).
 - Yeni bileşen yalnız `bilesenler.json`'a eklenir; iki motor da oradan okur. Her bileşene `kurallar` (ihtiyaç + öncelik) yazılır; sonra `docs/ARAC-SECIMI.md` yeniden üretilir ve `surum` artırılır.
 - Adım türleri: winget, ps, calistir, mcp, mcp-http, uvtool, ayar, ortam, dosya-kopyala, hook-ekle, izin-ekle, etkilesimli. Mac'te winget/ps/hook-ekle/izin-ekle yoktur; yalnız bunlardan oluşan bileşen Mac'te görünmez. `etkilesimli` adımı `sor` alanı alabilir: çalışmadan önce o değeri sorar (`acik: true` ise yazılan görünür) ve argümanlardaki `{AD}` yerine koyar; sessiz kurulumda adım atlanır.
 - `dosya-kopyala` hedefi yalnız içinde `repokurulum` işareti varsa üzerine yazılır; kopyalanan her dosya bu işareti taşımalı.

@@ -731,6 +731,53 @@ function Get-Bagimliliklarla([string[]]$Idler) {
 Update-EnvPath
 Write-Log "RepoKurulum $($Config.surum) - log: $LogFile"
 
+function Get-KuralDosyaYolu { return (Join-Path (Join-Path $env:USERPROFILE '.claude') ([string]$Config.kural_dosyasi).Replace('/', '\')) }
+function Write-KuralDosyasi {
+    try {
+        $yol = Get-KuralDosyaYolu
+        $ust = (@($Config.kural_dosya_ust) -join "`n").Replace('{surum}', [string]$Config.surum)
+        $metin = $ust + "`n" + (Get-KuralMetni)
+        if (Test-Path -LiteralPath $yol) {
+            $eski = [IO.File]::ReadAllText($yol, (New-Object System.Text.UTF8Encoding($false)))
+            if ($eski -ceq $metin) { return $yol }
+            if ($eski -notmatch 'repokurulum') { Write-Log "Kural dosyasi sana ait (isaret yok), dokunulmadi: $yol" 'UYARI'; return $yol }
+        }
+        New-Item -ItemType Directory -Force -Path (Split-Path $yol) | Out-Null
+        [IO.File]::WriteAllText($yol, $metin, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Log "Arac secim kurallari guncellendi (Claude her konusmada okur): $yol" 'OK'
+        return $yol
+    } catch { Write-Log ('Kural dosyasi yazilamadi: ' + $_.Exception.Message) 'UYARI'; return $null }
+}
+function Find-EskiKuralBolumu([string]$Yol) {
+    if (-not (Test-Path -LiteralPath $Yol)) { return $null }
+    $metin = [IO.File]::ReadAllText($Yol, (New-Object System.Text.UTF8Encoding($false)))
+    $satirlar = $metin -split "`r?`n"
+    $baslik = '# ' + [string]$Config.kural_basligi
+    $bas = -1
+    for ($i = 0; $i -lt $satirlar.Count; $i++) { if ($satirlar[$i].TrimEnd() -ceq $baslik) { $bas = $i; break } }
+    if ($bas -lt 0) { return $null }
+    $bilinen = @($baslik, ('# ' + [string]$Config.etiketler.detay))
+    $son = $satirlar.Count
+    for ($i = $bas + 1; $i -lt $satirlar.Count; $i++) { if ($satirlar[$i] -match '^# ' -and $bilinen -notcontains $satirlar[$i].TrimEnd()) { $son = $i; break } }
+    return [pscustomobject]@{ Satirlar = $satirlar; Bas = $bas; Son = $son }
+}
+function Remove-EskiKuralBolumu {
+    $yol = Join-Path $env:USERPROFILE '.claude\CLAUDE.md'
+    $b = Find-EskiKuralBolumu $yol
+    if (-not $b) { return }
+    $adet = $b.Son - $b.Bas
+    $m = "CLAUDE.md dosyanda elle yapistirilmis eski 'Arac secim kurallari' bolumu var ($adet satir).`r`n`r`nArtik bu kurallar ayri bir dosyada kendiliginden guncelleniyor ve her konusmada okunuyor; CLAUDE.md'deki kopya gereksiz ve senin/Claude'un notlariyla karisiyor.`r`n`r`nYalniz bu bolum silinsin mi? Dosyanin geri kalanina dokunulmaz, once yedek alinir."
+    if ([System.Windows.Forms.MessageBox]::Show($m, 'Repo Kurulum - eski kurallar', 'YesNo', 'Question') -ne 'Yes') { return }
+    $yedek = $yol + '.repokurulum-yedek-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+    Copy-Item -LiteralPath $yol -Destination $yedek -Force
+    $kalan = @()
+    if ($b.Bas -gt 0) { $kalan += $b.Satirlar[0..($b.Bas - 1)] }
+    if ($b.Son -lt $b.Satirlar.Count) { $kalan += $b.Satirlar[$b.Son..($b.Satirlar.Count - 1)] }
+    $yeni = (($kalan -join "`n").TrimEnd()) + "`n"
+    [IO.File]::WriteAllText($yol, $yeni, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Log "CLAUDE.md'deki eski kural bolumu silindi ($adet satir). Yedek: $yedek" 'OK'
+}
+
 if ($Kurallar -or $TumKurallar) {
     # Sadece metni yazdirir:  RepoKurulum.ps1 -Kurallar | Set-Clipboard
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -936,6 +983,7 @@ if ($Sessiz) {
     $ozet = @()
     foreach ($b in $plan) { $ozet += ('{0,-22} {1}' -f $b.id, (Install-Bilesen $b)) }
     Invoke-GoogleEsitle
+    [void](Write-KuralDosyasi)
     Write-Log '---------------- OZET ----------------'
     foreach ($s in $ozet) { Write-Log $s }
     Write-Log "Hata sayisi: $($script:Hatalar)" $(if ($script:Hatalar) { 'HATA' } else { 'OK' })
@@ -1172,7 +1220,7 @@ $btnHic      = New-Dugme 'Secimi Temizle' 110
 $btnClaude   = New-Dugme "Claude'u Ac (yeni sekme)" 180 'ana'
 $btnGeri     = New-Dugme 'Son Pencereleri Ac' 170
 $btnLog      = New-Dugme 'Log Klasoru' 100
-$btnKural    = New-Dugme 'Kurallari Kopyala' 140
+$btnKural    = New-Dugme 'Kurallar Dosyasi' 130
 $btnGithub   = New-Dugme 'GitHub Hesaplari' 130
 $btnAktar    = New-Dugme 'Anahtarlar / Google' 150
 $chkZorla    = New-Object System.Windows.Forms.CheckBox
@@ -1195,12 +1243,10 @@ $btnAktar.add_Click({
 $btnKural.add_Click({
     $form.UseWaitCursor = $true
     Reset-Onbellek
-    $metin = Get-KuralMetni
+    $yol = Write-KuralDosyasi
     $form.UseWaitCursor = $false
-    [System.Windows.Forms.Clipboard]::SetText($metin.Replace("`n", "`r`n"))
-    $yol = Join-Path $env:USERPROFILE '.claude\CLAUDE.md'
-    Write-Log 'Arac secim kurallari panoya kopyalandi (sadece kurulu araclar). Hicbir dosya degistirilmedi.' 'OK'
-    [System.Windows.Forms.MessageBox]::Show("Kurulu araclarin secim kurallari panoya kopyalandi.`r`n`r`nSimdi su dosyayi ac ve Ctrl+V ile yapistir:`r`n$yol`r`n`r`nDosyada eski bir 'Arac secim kurallari' bolumu varsa once onu sil (iki kez olmasin).", 'Kurallar kopyalandi') | Out-Null
+    Remove-EskiKuralBolumu
+    if ($yol -and (Test-Path -LiteralPath $yol)) { Start-Process notepad.exe -ArgumentList ('"' + $yol + '"') }
 })
 $btnYenile.add_Click({ $form.UseWaitCursor = $true; Update-TumDurumlar; $form.UseWaitCursor = $false })
 $btnGuncel.add_Click({
@@ -1275,6 +1321,7 @@ $btnKur.add_Click({
         Update-UstGrup
         Update-GeriSayi
         Invoke-GoogleEsitle
+        [void](Write-KuralDosyasi)
     }
     if ($script:Hatalar -eq 0) {
         Write-Log "TAMAMLANDI. Simdi 'Claude'u Ac (yeni sekme)' ile klasorunu sec, giris yap ve /mcp yaz." 'OK'
@@ -1391,7 +1438,9 @@ $form.add_Shown({
     Find-YeniBilesenler
     Update-TumDurumlar
     Update-GeriSayi
+    [void](Write-KuralDosyasi)
     $form.UseWaitCursor = $false
+    if ($env:REPOKURULUM_ARAYUZ_TEST -ne '1') { Remove-EskiKuralBolumu }
     if ($env:REPOKURULUM_ARAYUZ_TEST -ne '1') {
         # Ag kontrolu pencere acildiktan sonra; bu sirada dugmeler kapali
         foreach ($c in $panel.Controls) { $c.Enabled = $false }

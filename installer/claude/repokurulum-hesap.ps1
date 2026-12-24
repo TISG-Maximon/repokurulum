@@ -25,10 +25,21 @@ $ad = Get-DuzAd $Ad
 if (-not $ad) { [Console]::Error.WriteLine('Hesap adi bos.'); exit 1 }
 if ($ad -eq 'ana') { exit 0 }
 
+function Set-ProfilClaudeMd([string]$Ana, [string]$Profil) {
+    $k = Join-Path $Ana 'CLAUDE.md'; $h = Join-Path $Profil 'CLAUDE.md'
+    $bag = '@~/.claude/CLAUDE.md'
+    $u = New-Object System.Text.UTF8Encoding($false)
+    $ust = "<!-- repokurulum: bu profil ana ~/.claude/CLAUDE.md dosyasini kullanir (asagidaki satir); buraya eklenenler yalniz bu profilde kalir -->`n$bag`n"
+    if (-not (Test-Path -LiteralPath $h)) { [IO.File]::WriteAllText($h, $ust, $u); return }
+    $mevcut = [IO.File]::ReadAllText($h, $u)
+    if ($mevcut.Contains($bag)) { return }
+    if ((Test-Path -LiteralPath $k) -and $mevcut -ceq [IO.File]::ReadAllText($k, $u)) { [IO.File]::WriteAllText($h, $ust, $u); return }
+    [IO.File]::WriteAllText($h, $ust + "`n" + $mevcut, $u)
+}
 $Profil = Join-Path $Kok $ad
 New-Item -ItemType Directory -Force -Path $Profil, $Ana | Out-Null
 
-foreach ($klasor in @('skills', 'agents', 'commands', 'plugins', 'projects', 'output-styles')) {
+foreach ($klasor in @('skills', 'agents', 'commands', 'plugins', 'projects', 'output-styles', 'rules')) {
     $hedef = Join-Path $Ana $klasor
     $bag = Join-Path $Profil $klasor
     New-Item -ItemType Directory -Force -Path $hedef | Out-Null
@@ -41,7 +52,8 @@ foreach ($klasor in @('skills', 'agents', 'commands', 'plugins', 'projects', 'ou
     if (-not $var) { New-Item -ItemType Junction -Path $bag -Target $hedef | Out-Null }
 }
 
-foreach ($dosya in @('settings.json', 'CLAUDE.md', 'keybindings.json')) {
+Set-ProfilClaudeMd $Ana $Profil
+foreach ($dosya in @('settings.json', 'keybindings.json')) {
     $k = Join-Path $Ana $dosya
     $h = Join-Path $Profil $dosya
     if ((Test-Path -LiteralPath $k) -and (-not (Test-Path -LiteralPath $h) -or (Get-Item -LiteralPath $k).LastWriteTime -gt (Get-Item -LiteralPath $h).LastWriteTime)) {

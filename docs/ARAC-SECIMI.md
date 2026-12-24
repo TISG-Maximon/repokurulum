@@ -2,13 +2,14 @@
 
 Kurallar kurulum setup'ının içinde, her bileşenin kendi kaydında durur (`installer/bilesenler.json` → `kurallar`). Yeni bir araç eklendiğinde ne işe yaradığı ve hangi ihtiyaçta kaçıncı sırada deneneceği de orada yazılır.
 
-Kurulum uygulaması **hiçbir dosyaya yazmaz**. Metni sen alırsın:
+Kurulum, **o PC'de kurulu** araçların kurallarını kendi dosyasına yazar: `~/.claude/rules/repokurulum-arac-kurallari.md`. Bu dosya her kurulumda ve kurulum penceresi her açıldığında yenilenir. Claude Code bu klasördeki dosyaları her konuşmada kendiliğinden okur. Claude ilk cevabının ilk satırına "✓ Repo Kurulum kuralları okundu" yazıp işe başlar.
 
-1. Kurulum penceresinde **Kurallari Kopyala**'ya bas. Yalnızca **o PC'de kurulu** araçların kuralları panoya kopyalanır.
-2. `C:\Users\<sen>\.claude\CLAUDE.md` dosyasını aç, eski "Araç seçim kuralları" bölümünü sil, **Ctrl+V** ile yapıştır, kaydet.
-3. Claude'u yeniden aç.
+- `CLAUDE.md`'ye **dokunulmaz**: senin ve Claude'un notları orada kalır, kurallarla çakışmaz.
+- `CLAUDE.md`'de eskiden elle yapıştırılmış bir "Araç seçim kuralları" bölümü varsa kurulum penceresi onu bulur ve silmeyi önerir. Yalnız o bölüm silinir, önce yedek alınır.
+- Kurulum penceresindeki **Kurallar Dosyasi** düğmesi dosyayı açar.
+- Ek Claude hesapları ve GLM aynı `rules` klasörünü kullanır; onların `CLAUDE.md`'si de ana `CLAUDE.md`'ye bağlanır (kopyalanmaz, ezilmez).
 
-Komut satırından da alabilirsin:
+Metni komut satırından da alabilirsin (dosyaya yazmaz):
 ```powershell
 & "$env:LOCALAPPDATA\RepoKurulum\app\installer\RepoKurulum.ps1" -Kurallar | Set-Clipboard
 ```

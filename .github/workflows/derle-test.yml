@@ -369,6 +369,31 @@ jobs:
           if ($once -ne $sonra) { $hata += 'CLAUDE.md degisti (yazmamaliydi)' }
           $hepsi = & .\installer\RepoKurulum.ps1 -TumKurallar | Out-String
           if ($hepsi -notmatch '\*\*tavily\*\*') { $hata += '-TumKurallar tavily icermiyor' }
+          $kd = "$env:USERPROFILE\.claude\rules\repokurulum-arac-kurallari.md"
+          New-Item -ItemType Directory -Force (Split-Path $md) | Out-Null
+          $cf = Get-Content .\installer\bilesenler.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          $kendi = "# Benim notlarim`n- proje notu`n`n# " + $cf.kural_basligi + "`n`n- eski kopya satiri`n`n## esleme`n| a | b |`n`n# " + $cf.etiketler.detay + "`n`n## x`n- y`n`n# Sonraki kendi bolumum`n- korunmali`n"
+          [IO.File]::WriteAllText($md, $kendi, (New-Object System.Text.UTF8Encoding($false)))
+          $h1 = (Get-FileHash $md).Hash
+          .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "mcp-timeout" | Out-Null
+          if ((Get-FileHash $md).Hash -ne $h1) { $hata += 'sessiz kurulum CLAUDE.md''ye dokundu' }
+          if (-not (Test-Path $kd)) { $hata += 'kural dosyasi (~/.claude/rules) yazilmadi' }
+          else {
+            $kt = [IO.File]::ReadAllText($kd, [Text.Encoding]::UTF8)
+            if ($kt -notmatch 'repokurulum' -or $kt -notmatch 'okundu' -or $kt -notmatch '\*\*context7\*\*') { $hata += 'kural dosyasi icerigi eksik' }
+          }
+          . { $Config = Get-Content .\installer\bilesenler.json -Raw -Encoding UTF8 | ConvertFrom-Json
+              $kod = Get-Content .\installer\RepoKurulum.ps1 -Raw
+              $f = [regex]::Match($kod, '(?s)function Find-EskiKuralBolumu.*?\n}\r?\n').Value
+              Invoke-Expression $f
+              $b = Find-EskiKuralBolumu $md
+              if (-not $b) { $script:hata += 'eski kural bolumu bulunamadi' }
+              else {
+                $kalan = @($b.Satirlar[0..($b.Bas - 1)]) + @($b.Satirlar[$b.Son..($b.Satirlar.Count - 1)])
+                $j = $kalan -join "`n"
+                if ($j -notmatch 'proje notu' -or $j -notmatch 'korunmali' -or $j -match 'eski kopya' -or $j -match '## x') { $script:hata += "eski bolum dogru ayrilmadi: $j" }
+              } }
+          Remove-Item $md -Force
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
       - name: NotebookLM oturumunu canli tut (zamanlanmis gorev)
@@ -440,6 +465,8 @@ jobs:
           if (@($l) -notcontains 'is-hesabi' -or @($l) -notcontains 'ana') { $hata += "liste yanlis: $l" }
           $tekrar = & powershell -NoProfile -ExecutionPolicy Bypass -File $b -Ad 'is-hesabi'
           if ($tekrar -ne $p) { $hata += 'ikinci hazirlama farkli' }
+          $it = Get-Item "$p\rules" -Force -ErrorAction SilentlyContinue; if (-not $it -or -not ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $hata += 'rules klasoru paylasilmadi' }
+          if ((Get-Content "$p\CLAUDE.md" -Raw) -notmatch '@~/\.claude/CLAUDE\.md') { $hata += 'profil CLAUDE.md ana dosyaya baglanmadi' }
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
           Write-Host 'OK'
 
@@ -901,11 +928,12 @@ jobs:
           assert os.path.isabs(m["duckduckgo"]["command"]), m["duckduckgo"]
           a = json.load(open(ev + "/.claude/settings.json"))
           assert a["model"] == "opus" and a["effortLevel"] == "medium", a
-          for f in (".claude/skills/dal-notlari/dal.py", ".claude/skills/video-seslendirme/SKILL.md", ".claude/agents/hizli-isci.md", ".repokurulum/kurallar.md", ".repokurulum/ortam.sh"):
+          for f in (".claude/skills/dal-notlari/dal.py", ".claude/skills/video-seslendirme/SKILL.md", ".claude/agents/hizli-isci.md", ".claude/rules/repokurulum-arac-kurallari.md", ".repokurulum/ortam.sh"):
               assert os.path.exists(os.path.join(ev, f)), f
           z = open(ev + "/.zprofile").read()
           assert z.count(">>> repokurulum >>>") == 1, z
-          k = open(ev + "/.repokurulum/kurallar.md", encoding="utf-8").read()
+          k = open(ev + "/.claude/rules/repokurulum-arac-kurallari.md", encoding="utf-8").read()
+          assert "kuralları okundu" in k and "repokurulum" in k, "kural dosyasi basligi" 
           assert "context7" in k.lower() and "claude-geri" not in k, "kural"
           print("MAC DOGRULAMA OK")
           PY

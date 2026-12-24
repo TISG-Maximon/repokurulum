@@ -29,6 +29,7 @@ Amaç: kurulumun kullanıcının `~/.claude` (ve `~/.local/bin`) klasörüne kop
 - Yeni dosya `bilesenler.json`'da bir bileşenin `dosya-kopyala` adımına eklenmeden kullanıcıya gitmez.
 - Kancalar `hook-ekle` ile `settings.json`'a yazılır; SessionEnd varsayılan süresi kısa olduğundan `timeout` verilir.
 - GitHub hesap seçimi kullanıcıya sorulmaz: git için `credential.https://github.com.helper` listesi `''` + `repokurulum-github.ps1 -Kimlik` (+ varsa `manager`) ve `useHttpPath=true`; hesap sırası repo eşlemesi (`%LOCALAPPDATA%\RepoKurulum\github-repo-hesap.json`) → repoya yazabilen → okuyabilen → adı sahiple aynı olan. Yardımcı stdout'a yalnız `username=`/`password=` yazar; başka çıktı git'i bozar. Yalnız `protocol=https host=github.com` için ve yalnız token biçimine (`ghp_|gho_|ghu_|ghs_|github_pat_`) uyan değerlerle çalışır; `-Yenile` token'ı `/user` ile doğrulayıp `GITHUB_GIRIS_*`'ı düzeltir.
+- Ek hesap ve GLM profilleri `rules` klasörünü bağlantıyla paylaşır; profil `CLAUDE.md`'si kopyalanmaz, `@~/.claude/CLAUDE.md` içe aktarma satırıyla ana dosyaya bağlanır (`Set-ProfilClaudeMd`); profilde Claude'un eklediği notlar korunur.
 - `REPOKURULUM_GLM=1` olan GLM oturumları Claude'a ait kancaları (oturum kaydı, bağlantı devamı) atlar.
 
 ## Bağlantılar

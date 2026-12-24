@@ -1,4 +1,5 @@
 # repokurulum
+import datetime
 import getpass
 import hashlib
 import json
@@ -19,7 +20,6 @@ EV = Path.home()
 VERI = EV / ".repokurulum"
 ORTAM_DOSYASI = VERI / "ortam.sh"
 LOG = VERI / "kurulum.log"
-KURAL_DOSYASI = VERI / "kurallar.md"
 DESTEK = EV / "Library" / "Application Support"
 SESSIZ = os.environ.get("REPOKURULUM_SESSIZ") == "1"
 
@@ -774,6 +774,42 @@ def aktar_menu(cfg, islem):
             yaz(f"HATA: {e}", "HATA")
 
 
+def kural_dosyasi_yaz(cfg, bilesenler):
+    yol = EV / ".claude" / cfg.get("kural_dosyasi", "rules/repokurulum-arac-kurallari.md")
+    metin = "\n".join(cfg.get("kural_dosya_ust") or []).replace("{surum}", str(cfg.get("surum", ""))) + "\n" + kural_metni(cfg, bilesenler)
+    if yol.exists():
+        eski = yol.read_text(encoding="utf-8")
+        if eski == metin:
+            return yol
+        if "repokurulum" not in eski:
+            yaz(f"Kural dosyasi sana ait (isaret yok), dokunulmadi: {yol}", "UYARI")
+            return yol
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text(metin, encoding="utf-8")
+    return yol
+
+
+def eski_kurallari_temizle(cfg):
+    yol = EV / ".claude" / "CLAUDE.md"
+    if not yol.exists():
+        return
+    satirlar = yol.read_text(encoding="utf-8").split("\n")
+    baslik = "# " + cfg["kural_basligi"]
+    bas = next((i for i, x in enumerate(satirlar) if x.rstrip() == baslik), -1)
+    if bas < 0:
+        return
+    bilinen = {baslik, "# " + cfg["etiketler"]["detay"]}
+    son = next((i for i in range(bas + 1, len(satirlar)) if satirlar[i].startswith("# ") and satirlar[i].rstrip() not in bilinen), len(satirlar))
+    print(f"\n~/.claude/CLAUDE.md icinde elle yapistirilmis eski 'Arac secim kurallari' bolumu var ({son - bas} satir).")
+    print("Artik bu kurallar ayri dosyada kendiliginden guncelleniyor; CLAUDE.md'deki kopya gereksiz ve notlarinla karisiyor.")
+    if sor("Yalniz bu bolum silinsin mi? Dosyanin geri kalanina dokunulmaz, yedek alinir (evet/hayir): ").strip().lower() != "evet":
+        return
+    yedek = yol.with_name("CLAUDE.md.repokurulum-yedek-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
+    shutil.copy2(yol, yedek)
+    yol.write_text("\n".join(satirlar[:bas] + satirlar[son:]).rstrip() + "\n", encoding="utf-8")
+    yaz(f"Eski kural bolumu silindi. Yedek: {yedek}", "OK")
+
+
 def menu(bilesenler, secili):
     while True:
         print()
@@ -879,13 +915,10 @@ def main():
         r = sonuc[b["id"]]
         yaz(f"  {r:8s} {b['ad']}", {"Hata": "HATA", "Atlandi": "UYARI"}.get(r, "OK"))
     google_otomatik(cfg)
-    metin = kural_metni(cfg, mac)
-    KURAL_DOSYASI.write_text(metin, encoding="utf-8")
-    if komut_var("pbcopy") and not SESSIZ:
-        subprocess.run(["pbcopy"], input=metin.encode("utf-8"))
-        yaz("\nArac secim kurallari panoya kopyalandi. ~/.claude/CLAUDE.md dosyana yapistir "
-            "(eski 'Arac secim kurallari' bolumu varsa onun yerine).", "OK")
-    yaz(f"Kurallar dosyasi: {KURAL_DOSYASI}")
+    yol = kural_dosyasi_yaz(cfg, mac)
+    if not SESSIZ:
+        eski_kurallari_temizle(cfg)
+    yaz(f"Arac secim kurallari (Claude her konusmada okur): {yol}", "OK")
     yaz(f"Kayit dosyasi: {LOG}")
     yaz("Yeni ayarlarin gecerli olmasi icin Terminal'i kapatip yeniden ac, sonra calisacagin klasorde: claude", "UYARI")
     hata = sum(1 for r in sonuc.values() if r == "Hata")
