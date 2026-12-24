@@ -981,7 +981,8 @@ jobs:
           echo '{"installed":{"client_id":"test.apps","client_secret":"x"}}' > "$RUNNER_TEMP/ist.json"
           export REPOKURULUM_GOOGLE_TEST_URL=http://127.0.0.1:8766 REPOKURULUM_GOOGLE_ISTEMCI="$RUNNER_TEMP/ist.json" REPOKURULUM_GOOGLE_TARAYICI=yok REPOKURULUM_AKTAR_SIFRE=mac-google-12
           bagla() { O="$RUNNER_TEMP/gb.txt"; rm -f "$O"; env "$@" python3 -u "$K" --google-bagla deneme@gmail.com > "$O" 2>&1 & J=$!
-            for i in $(seq 1 100); do grep -q GOOGLE_YETKI_URL "$O" 2>/dev/null && break; sleep 0.3; done
+            for i in $(seq 1 300); do grep -q GOOGLE_YETKI_URL "$O" 2>/dev/null && break; sleep 0.3; done
+            if ! grep -q GOOGLE_YETKI_URL "$O"; then echo "giris adresi yazilmadi; cikti:"; cat "$O"; kill $J 2>/dev/null; return 1; fi
             python3 -c "import urllib.parse,sys,urllib.request;q=dict(urllib.parse.parse_qsl(urllib.parse.urlparse(sys.argv[1]).query));urllib.request.urlopen(q['redirect_uri']+'/?code=sahte-kod&state='+urllib.parse.quote(q['state'])).read()" "$(grep GOOGLE_YETKI_URL "$O" | cut -d' ' -f2)"
             wait $J; cat "$O"; }
           G1="$RUNNER_TEMP/g1"; G2="$RUNNER_TEMP/g2"; mkdir -p "$G1" "$G2"
