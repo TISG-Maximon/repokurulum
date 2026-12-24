@@ -1,5 +1,5 @@
 {
-  "surum": "1.24.0",
+  "surum": "1.25.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -1071,7 +1071,7 @@
           },
           {
             "tur": "ps",
-            "komut": "& (Join-Path $env:USERPROFILE '.claude\\repokurulum-github.ps1') -GitKur"
+            "komut": "& (Join-Path $env:USERPROFILE '.claude\\repokurulum-github.ps1') -Yenile"
           }
         ]
       ],

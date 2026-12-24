@@ -1,6 +1,9 @@
 # repokurulum
+import base64
+import datetime
 import getpass
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -206,6 +209,7 @@ def profil_bagla():
 
 
 GIZLILER = {}
+CFG = {}
 
 
 def gizli_al(g, bilesen_adi):
@@ -542,6 +546,117 @@ def kural_metni(cfg, bilesenler):
     return "\n".join(s).rstrip() + "\n"
 
 
+AKTAR_TUR = 200000
+
+
+def anahtar_adlari(cfg):
+    adlar = []
+    for b in cfg["bilesenler"]:
+        for g in b.get("gizli") or []:
+            if g.get("ad") and g["ad"] not in adlar:
+                adlar.append(g["ad"])
+    for ad in ("GLM_MODEL", "GOOGLE_API_KEY", "PIPER_SESLER"):
+        if ad not in adlar:
+            adlar.append(ad)
+    tum = set(os.environ) | set(ortam_oku())
+    adlar += sorted(k for k in tum if re.match(r"^GITHUB_(PAT|GIRIS|MCP)_.+$", k) and k not in adlar)
+    return adlar
+
+
+def akis(anahtar, nonce, veri):
+    cikti = bytearray(len(veri))
+    for i in range(0, len(veri), 32):
+        blok = hmac.new(anahtar, nonce + (i // 32).to_bytes(4, "big"), hashlib.sha256).digest()
+        for j, bayt in enumerate(veri[i:i + 32]):
+            cikti[i + j] = bayt ^ blok[j]
+    return bytes(cikti)
+
+
+def turet(sifre, tuz, tur):
+    k = hashlib.pbkdf2_hmac("sha256", sifre.encode("utf-8"), tuz, tur, 64)
+    return k[:32], k[32:]
+
+
+def disa_aktar(cfg, dosya, sifre):
+    kayitli = ortam_oku()
+    ortam = {ad: os.environ.get(ad) or kayitli.get(ad) for ad in anahtar_adlari(cfg)}
+    ortam = {k: v for k, v in ortam.items() if v}
+    if not ortam:
+        raise ValueError("Bu bilgisayarda aktarilacak anahtar bulunamadi.")
+    acik = json.dumps({"repokurulum_aktarim": 1, "tarih": datetime.datetime.now().isoformat(), "ortam": ortam},
+                      ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    tuz, nonce = os.urandom(16), os.urandom(16)
+    k_sif, k_imza = turet(sifre, tuz, AKTAR_TUR)
+    sifreli = akis(k_sif, nonce, acik)
+    imza = hmac.new(k_imza, tuz + nonce + sifreli, hashlib.sha256).digest()
+    b64 = lambda x: base64.b64encode(x).decode("ascii")
+    zarf = {"bicim": "repokurulum-anahtar-1", "kdf": "pbkdf2-sha256", "tur": AKTAR_TUR,
+            "tuz": b64(tuz), "nonce": b64(nonce), "veri": b64(sifreli), "imza": b64(imza)}
+    Path(dosya).write_text(json.dumps(zarf, indent=2), encoding="utf-8")
+    os.chmod(dosya, 0o600)
+    return list(ortam)
+
+
+def anahtar_oku(dosya, sifre):
+    z = json.loads(Path(dosya).read_text(encoding="utf-8-sig"))
+    if z.get("bicim") != "repokurulum-anahtar-1":
+        raise ValueError("Bu dosya bir Repo Kurulum anahtar dosyasi degil.")
+    tuz, nonce, sifreli, imza = (base64.b64decode(z[k]) for k in ("tuz", "nonce", "veri", "imza"))
+    k_sif, k_imza = turet(sifre, tuz, int(z["tur"]))
+    if not hmac.compare_digest(hmac.new(k_imza, tuz + nonce + sifreli, hashlib.sha256).digest(), imza):
+        raise ValueError("Sifre yanlis ya da dosya bozuk.")
+    return json.loads(akis(k_sif, nonce, sifreli).decode("utf-8"))
+
+
+def ice_aktar(dosya, sifre):
+    icerik = anahtar_oku(dosya, sifre)
+    adlar = []
+    for ad, deger in (icerik.get("ortam") or {}).items():
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", ad) and deger:
+            ortam_yaz(ad, str(deger))
+            adlar.append(ad)
+    profil_bagla()
+    return adlar
+
+
+def aktar_sifre(tekrar):
+    s = os.environ.get("REPOKURULUM_AKTAR_SIFRE")
+    if s:
+        return s
+    while True:
+        s = getpass.getpass("Dosya sifresi (en az 8 karakter, yazdigin gorunmez): ")
+        if len(s) < 8:
+            print("Sifre en az 8 karakter olmali.")
+            continue
+        if tekrar and getpass.getpass("Sifre (tekrar): ") != s:
+            print("Iki sifre ayni degil.")
+            continue
+        return s
+
+
+def aktar_menu(cfg, islem):
+    if islem == "d":
+        varsayilan = str(EV / "Desktop" / "repokurulum-anahtarlar.rka")
+        dosya = sor(f"Kaydedilecek dosya [{varsayilan}]: ").strip() or varsayilan
+        try:
+            adlar = disa_aktar(cfg, os.path.expanduser(dosya), aktar_sifre(True))
+            yaz(f"Kaydedildi: {dosya}  ({len(adlar)} anahtar: {', '.join(adlar)})", "OK")
+            print("Bu dosyayi yeni bilgisayara tasi ve orada Repo Kurulum'da ice aktar. Aktardiktan sonra sil.")
+        except Exception as e:
+            yaz(f"HATA: {e}", "HATA")
+    else:
+        dosya = sor("Anahtar dosyasinin yolu (Finder'dan Terminal'e surukleyebilirsin): ").strip().strip("'\"")
+        if not dosya:
+            return
+        try:
+            adlar = ice_aktar(os.path.expanduser(dosya), aktar_sifre(False))
+            for ad in adlar:
+                GIZLILER[ad] = os.environ[ad]
+            yaz(f"{len(adlar)} anahtar tanimlandi: {', '.join(adlar)}", "OK")
+        except Exception as e:
+            yaz(f"HATA: {e}", "HATA")
+
+
 def menu(bilesenler, secili):
     while True:
         print()
@@ -556,7 +671,13 @@ def menu(bilesenler, secili):
             print(f"  {n:2d}. {isaret} {b['ad']}{durum}")
         print()
         print("  Numara yaz (orn: 5 12 14) -> secimi degistir | h: hepsi | t: temizle | Enter: KUR | q: cik")
+        print("  Anahtarlar: i: baska bilgisayardan ice aktar | d: bu bilgisayardan disa aktar")
         c = sor("> ").strip().lower()
+        if c in ("i", "d"):
+            aktar_menu(CFG, c)
+            for b in bilesenler:
+                b["_kurulu"] = kurulu(b)
+            continue
         if c == "":
             return secili
         if c == "q":
@@ -580,7 +701,23 @@ def main():
     profil_bagla()
     for k, v in ortam_oku().items():
         os.environ.setdefault(k, v)
+    global CFG
     cfg = json.loads((KOK / "installer" / "bilesenler.json").read_text(encoding="utf-8"))
+    CFG = cfg
+    arg = sys.argv[1:]
+    if len(arg) == 2 and arg[0] in ("--disa-aktar", "--ice-aktar", "--goster"):
+        try:
+            if arg[0] == "--disa-aktar":
+                print("DISA AKTARILDI: " + ", ".join(disa_aktar(cfg, arg[1], aktar_sifre(True))))
+            elif arg[0] == "--ice-aktar":
+                print("ICE AKTARILDI: " + ", ".join(ice_aktar(arg[1], aktar_sifre(False))))
+            else:
+                for ad, deger in anahtar_oku(arg[1], aktar_sifre(False))["ortam"].items():
+                    print(f"{ad} ({len(str(deger))} karakter)")
+            return 0
+        except Exception as e:
+            print(f"HATA: {e}")
+            return 1
     yaz(f"Repo Kurulum (Mac) - surum {cfg.get('surum', '?')}", "BASLIK")
     mac = [m for m in (mac_bileseni(b) for b in cfg["bilesenler"]) if m]
     yok = [b for b in cfg["bilesenler"] if b["id"] in MAC_YOK]

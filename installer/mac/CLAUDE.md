@@ -2,7 +2,7 @@
 Amaç: Mac'te `bilesenler.json`'daki bileşenleri Terminal menüsüyle kurmak.
 
 ## İçerik
-- `kurulum.py` — menü, adım çalıştırıcı, kontrol, gizli anahtar sorma, araç seçim kurallarını panoya kopyalama
+- `kurulum.py` — menü, adım çalıştırıcı, kontrol, gizli anahtar sorma, anahtar aktarma (`i`/`d`, `--disa-aktar`, `--ice-aktar`, `--goster`), araç seçim kurallarını panoya kopyalama
 
 ## Kurallar
 - Windows'a özel bileşenler `MAC_YOK`'ta; platforma göre farklı kurulanlar (git, node, uv, chrome, ffmpeg, claude, piper-tts, gemini-ses) `MAC_OZEL`'de. Yeni Windows'a özel bileşen eklenirse buraya da yazılır.

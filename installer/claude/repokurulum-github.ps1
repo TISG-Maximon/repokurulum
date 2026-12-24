@@ -1,5 +1,5 @@
 # repokurulum
-param([switch]$Liste, [string]$Ekle, [string]$Sil, [string]$Kimlik, [switch]$GitKur)
+param([switch]$Liste, [string]$Ekle, [string]$Sil, [string]$Kimlik, [switch]$GitKur, [switch]$Yenile)
 $ErrorActionPreference = 'Continue'
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 $McpUrl = 'https://api.githubcopilot.com/mcp/'
@@ -44,6 +44,7 @@ function Add-Hesap([string]$Ad, [string]$Token) {
     $anahtar = ($mcp -replace '[^A-Za-z0-9]', '_').ToUpper()
     [Environment]::SetEnvironmentVariable('GITHUB_PAT_' + $anahtar, $Token, 'User')
     [Environment]::SetEnvironmentVariable('GITHUB_GIRIS_' + $anahtar, $login, 'User')
+    [Environment]::SetEnvironmentVariable('GITHUB_MCP_' + $anahtar, $mcp, 'User')
     if (Get-Command gh -ErrorAction SilentlyContinue) { $Token | & gh auth login --with-token --hostname github.com 2>&1 | Out-Null }
     Set-GitKimlik | Out-Null
     return "OK: $mcp -> $login"
@@ -53,6 +54,7 @@ function Remove-Hesap([string]$Mcp) {
     $anahtar = ($Mcp -replace '[^A-Za-z0-9]', '_').ToUpper()
     [Environment]::SetEnvironmentVariable('GITHUB_PAT_' + $anahtar, $null, 'User')
     [Environment]::SetEnvironmentVariable('GITHUB_GIRIS_' + $anahtar, $null, 'User')
+    [Environment]::SetEnvironmentVariable('GITHUB_MCP_' + $anahtar, $null, 'User')
     return "Silindi: $Mcp"
 }
 
@@ -164,8 +166,28 @@ function Set-GitKimlik {
     return 'git kimlik yardimcisi ayarlandi'
 }
 
+function Sync-Hesaplar {
+    $ortam = [Environment]::GetEnvironmentVariables('User')
+    $kayitli = @(Get-Hesaplar | ForEach-Object { $_.Ad })
+    $sonuc = @()
+    foreach ($ad in @($ortam.Keys | Sort-Object)) {
+        if ($ad -notmatch '^GITHUB_PAT_(.+)$') { continue }
+        $anahtar = $Matches[1]
+        $mcp = [string]$ortam['GITHUB_MCP_' + $anahtar]
+        if (-not $mcp) { $mcp = $anahtar.ToLower().Replace('_', '-') }
+        if ($mcp -notmatch '^github(-[a-z0-9_-]+)?$' -or $kayitli -contains $mcp) { continue }
+        $tok = [string]$ortam[$ad]
+        & cmd /d /c "claude mcp remove $mcp -s user" 2>&1 | Out-Null
+        & cmd /d /c "claude mcp add -s user --transport http $mcp $McpUrl -H `"Authorization: Bearer $tok`"" 2>&1 | Out-Null
+        if ($LASTEXITCODE -eq 0) { $sonuc += $mcp }
+    }
+    Set-GitKimlik | Out-Null
+    return $sonuc
+}
+
 if ($Kimlik) { Invoke-Kimlik $Kimlik; exit 0 }
 if ($GitKur) { Write-Output (Set-GitKimlik); exit 0 }
+if ($Yenile) { $y = @(Sync-Hesaplar); Write-Output ('Yeniden baglanan GitHub hesaplari: ' + $(if ($y) { $y -join ', ' } else { 'yok' })); exit 0 }
 
 if ($Liste) { Get-Hesaplar | ForEach-Object { '{0}  {1}' -f $_.Ad, $_.Kullanici }; exit 0 }
 if ($Sil) { Remove-Hesap $Sil; exit 0 }

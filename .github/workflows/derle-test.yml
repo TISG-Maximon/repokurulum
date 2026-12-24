@@ -529,6 +529,42 @@ jobs:
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
           Write-Host 'OK'
 
+      - name: Anahtar aktarma (disa/ice, yanlis sifre, Mac dosyasi, GitHub yeniden baglama, pencere)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $ak = "$PWD\installer\aktar.ps1"
+          $deg = @{ 'GEMINI_API_KEY' = 'test-gemini-111'; 'ZAI_API_KEY' = 'test-zai-222'; 'GITHUB_PAT_GITHUB_AKTARDENEME' = 'ghp_test333'; 'GITHUB_GIRIS_GITHUB_AKTARDENEME' = 'aktar-deneme'; 'GITHUB_MCP_GITHUB_AKTARDENEME' = 'github-aktardeneme' }
+          $once = @{}
+          foreach ($k in $deg.Keys) { $once[$k] = [Environment]::GetEnvironmentVariable($k, 'User'); [Environment]::SetEnvironmentVariable($k, $deg[$k], 'User') }
+          $f = Join-Path $env:RUNNER_TEMP 'anahtar.rka'
+          $hata = @()
+          $env:REPOKURULUM_AKTAR_SIFRE = 'ci-sifre-12345'
+          $c = & powershell -NoProfile -ExecutionPolicy Bypass -File $ak -Disa $f | Out-String; Write-Host $c
+          if ($c -notmatch 'DISA AKTARILDI') { $hata += 'disa aktarilamadi' }
+          $ham = Get-Content $f -Raw
+          foreach ($v in $deg.Values) { if ($ham -match [regex]::Escape($v)) { $hata += "dosyada sifrelenmemis deger: $v" } }
+          foreach ($k in $deg.Keys) { [Environment]::SetEnvironmentVariable($k, $null, 'User') }
+          $env:REPOKURULUM_AKTAR_SIFRE = 'yanlis-sifre-999'
+          $c = & powershell -NoProfile -ExecutionPolicy Bypass -File $ak -Ice $f | Out-String; Write-Host $c
+          if ($LASTEXITCODE -eq 0 -or $c -notmatch 'Sifre yanlis') { $hata += 'yanlis sifre kabul edildi' }
+          if ([Environment]::GetEnvironmentVariable('GEMINI_API_KEY', 'User')) { $hata += 'yanlis sifreyle anahtar yazildi' }
+          $env:REPOKURULUM_AKTAR_SIFRE = 'ci-sifre-12345'
+          $c = & powershell -NoProfile -ExecutionPolicy Bypass -File $ak -Ice $f | Out-String; Write-Host $c
+          foreach ($k in $deg.Keys) { if ([Environment]::GetEnvironmentVariable($k, 'User') -cne $deg[$k]) { $hata += "geri gelmedi: $k" } }
+          if ((Get-Content "$env:USERPROFILE\.claude.json" -Raw) -notmatch '"github-aktardeneme"') { $hata += 'GitHub hesabi MCP olarak yeniden baglanmadi' }
+          & cmd /d /c "claude mcp remove github-aktardeneme -s user" 2>&1 | Out-Null
+          $env:REPOKURULUM_AKTAR_SIFRE = 'ornek-sifre-2026'
+          $c = & powershell -NoProfile -ExecutionPolicy Bypass -File $ak -Goster "$PWD\tests\aktar-ornek.rka" | Out-String; Write-Host $c
+          if ($c -notmatch 'GEMINI_API_KEY \(\d+ karakter\)' -or $c -notmatch 'GITHUB_PAT_GITHUB_ORNEK') { $hata += 'Mac ile olusturulan ornek dosya okunamadi' }
+          foreach ($k in $deg.Keys) { [Environment]::SetEnvironmentVariable($k, $once[$k], 'User') }
+          $env:REPOKURULUM_AKTAR_SIFRE = $null
+          $env:REPOKURULUM_ARAYUZ_TEST = '1'
+          $g = & powershell -NoProfile -STA -ExecutionPolicy Bypass -File $ak | Out-String
+          if ($g -notmatch 'AKTAR_ARAYUZ_OK') { $hata += 'aktarma penceresi acilmadi' }
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+
       - name: ClaudeAc.bat (kuru calisma)
         shell: cmd
         run: |
@@ -808,6 +844,14 @@ jobs:
           zsh -lc 'echo MCP_TIMEOUT=$MCP_TIMEOUT; command -v claude; command -v graphify' | tee zsh.txt
           grep -q "MCP_TIMEOUT=60000" zsh.txt
           grep -q graphify zsh.txt
+          K=~/.repokurulum/app/installer/mac/kurulum.py
+          REPOKURULUM_AKTAR_SIFRE=ornek-sifre-2026 python3 "$K" --goster tests/aktar-ornek.rka | tee g.txt; grep -q "GEMINI_API_KEY (" g.txt
+          E1="$RUNNER_TEMP/ev1"; E2="$RUNNER_TEMP/ev2"; mkdir -p "$E1" "$E2"
+          HOME="$E1" REPOKURULUM_AKTAR_SIFRE=mac-sifre-123 GEMINI_API_KEY=mac-gemini-777 python3 "$K" --disa-aktar "$RUNNER_TEMP/m.rka"
+          if grep -q mac-gemini-777 "$RUNNER_TEMP/m.rka"; then echo "sifrelenmemis deger"; exit 1; fi
+          if HOME="$E2" REPOKURULUM_AKTAR_SIFRE=yanlis-sifre-0 python3 "$K" --ice-aktar "$RUNNER_TEMP/m.rka"; then echo "yanlis sifre kabul edildi"; exit 1; fi
+          HOME="$E2" REPOKURULUM_AKTAR_SIFRE=mac-sifre-123 python3 "$K" --ice-aktar "$RUNNER_TEMP/m.rka"
+          grep -q "export GEMINI_API_KEY='mac-gemini-777'" "$E2/.repokurulum/ortam.sh"
           cd ~/.claude/skills/video-seslendirme && python3 -c "import gorsel; print('tarayici:', gorsel.tarayici_bul())"
 
       - uses: actions/upload-artifact@v4

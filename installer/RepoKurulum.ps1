@@ -1104,6 +1104,7 @@ $btnGeri     = New-Dugme 'Son Pencereleri Ac' 170
 $btnLog      = New-Dugme 'Log Klasoru' 100
 $btnKural    = New-Dugme 'Kurallari Kopyala' 140
 $btnGithub   = New-Dugme 'GitHub Hesaplari' 130
+$btnAktar    = New-Dugme 'Anahtarlari Aktar' 140
 $chkZorla    = New-Object System.Windows.Forms.CheckBox
 $chkZorla.Text = 'MCP kayitlarini yeniden ekle'; $chkZorla.Width = 200; $chkZorla.Height = 30
 [void]$panel.Controls.Add($chkZorla)
@@ -1116,6 +1117,10 @@ $btnGithub.add_Click({
     if (-not (Test-Komut 'claude')) { [System.Windows.Forms.MessageBox]::Show('Claude Code henuz kurulu degil.') | Out-Null; return }
     $gb = Join-Path $script:Kok 'installer\claude\repokurulum-github.ps1'
     Start-Process powershell.exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $gb + '"'))
+})
+$btnAktar.add_Click({
+    $ak = Join-Path $script:Kok 'installer\aktar.ps1'
+    Start-Process powershell.exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $ak + '"'))
 })
 $btnKural.add_Click({
     $form.UseWaitCursor = $true

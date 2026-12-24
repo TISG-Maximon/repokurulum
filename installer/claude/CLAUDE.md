@@ -16,7 +16,7 @@ Amaç: kurulumun kullanıcının `~/.claude` (ve `~/.local/bin`) klasörüne kop
 - `repokurulum-oturum.ps1` — son pencereleri hatırla: oturum kaydı, liste penceresi, `wt` ile geri açma, açılışta soru
 - `repokurulum-oturum.vbs` — açılış sorusunu pencere göstermeden başlatır
 - `claude-geri.cmd` — `claude-geri` komutu (`-Liste`, `-Ac son`)
-- `repokurulum-github.ps1` — çoklu GitHub hesabı: pencere, token doğrulama, `github-<ad>` MCP kayıtları; `-Kimlik` git kimlik yardımcısı (repoya göre hesabı kendisi seçer), `-GitKur` git ayarı
+- `repokurulum-github.ps1` — çoklu GitHub hesabı: pencere, token doğrulama, `github-<ad>` MCP kayıtları; `-Kimlik` git kimlik yardımcısı (repoya göre hesabı kendisi seçer), `-GitKur` git ayarı, `-Yenile` ortam değişkenlerindeki hesapları MCP olarak yeniden bağlar (anahtar aktarımından sonra)
 - `github-hesap.cmd` — `github-hesap` komutu
 - `glm-kod.cmd` — GLM ile tek seferlik Claude Code (cmd)
 - `glm-kod` — aynısı, Git Bash/Mac için

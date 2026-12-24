@@ -124,6 +124,12 @@ Claude Code'a yetenek eklemenin 4 yolu var; bu repo dördünü de kullanır:
   - Notlar yalnız `.md` dosyasıdır; ürünü ve derlemeyi etkilemez.
   - Elle kullanım, proje klasöründe: `uv run --script ~/.claude/skills/dal-notlari/dal.py agac` ya da `... kontrol --hepsi`.
 
+### 2.4b Anahtarları yeni bilgisayara taşıma
+- Eski PC'de Repo Kurulum > **Anahtarlari Aktar** > **Disa aktar**: API anahtarların ve GitHub hesapların, belirlediğin şifreyle şifrelenmiş tek bir `.rka` dosyasına kaydedilir.
+- Yeni PC'de Repo Kurulum > **Anahtarlari Aktar** > **Ice aktar**: dosyayı ve şifreyi ver. Anahtarlar tanımlanır, GitHub hesapları yeniden bağlanır; kurulum anahtar sormaz.
+- Mac'te kurulum menüsünde `d` (dışa) ve `i` (içe). Windows ve Mac aynı dosyayı okur.
+- Claude hesabı girişi taşınmaz; her PC'de bir kez giriş yapılır. Aktardıktan sonra dosyayı sil.
+
 ### 2.5 graphify akışı
 ```
 /graphify .            →  graphify-out/graph.json, GRAPH_REPORT.md, graph.html
