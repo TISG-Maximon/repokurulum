@@ -1198,7 +1198,8 @@ $panel.add_Paint({ param($s, $e) $k = New-Object System.Drawing.Pen($Tema.Cizgi)
 function Set-DugmeStili($d, [string]$Tur) {
     $d.FlatStyle = 'Flat'; $d.Cursor = 'Hand'; $d.Font = New-TemaYazi 9.5
     switch ($Tur) {
-        'ana' { $d.BackColor = $Tema.Claude; $d.ForeColor = [System.Drawing.Color]::White; $d.FlatAppearance.BorderSize = 0; $d.FlatAppearance.MouseOverBackColor = $Tema.ClaudeKoyu; $d.Font = New-TemaYazi 9.5 'Bold' }
+        'ana' { $d.BackColor = $Tema.Claude; $d.ForeColor = [System.Drawing.Color]::White; $d.FlatAppearance.BorderSize = 0; $d.FlatAppearance.MouseOverBackColor = $Tema.ClaudeKoyu; $d.Font = New-TemaYazi 9.5 'Bold'
+            $d.add_EnabledChanged({ if ($this.Enabled) { $this.BackColor = $Tema.Claude } else { $this.BackColor = $Tema.Cizgi } }) }
         'glm' { $d.BackColor = $Tema.Glm; $d.ForeColor = [System.Drawing.Color]::White; $d.FlatAppearance.BorderSize = 0; $d.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(29, 78, 216); $d.Font = New-TemaYazi 9.5 'Bold' }
         default { $d.BackColor = $Tema.Kart; $d.ForeColor = $Tema.Yazi; $d.FlatAppearance.BorderColor = $Tema.Cizgi; $d.FlatAppearance.MouseOverBackColor = $Tema.Zemin }
     }

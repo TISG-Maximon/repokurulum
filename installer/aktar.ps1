@@ -278,7 +278,10 @@ function New-Yazi([float]$Boy, [System.Drawing.FontStyle]$Stil = 'Regular') { re
 function New-Dugme2([string]$Metin, [int]$X, [int]$Y, [int]$G, [bool]$Ana) {
     $d = New-Object System.Windows.Forms.Button
     $d.Text = $Metin; $d.SetBounds($X, $Y, $G, 34); $d.FlatStyle = 'Flat'; $d.Cursor = 'Hand'; $d.Font = New-Yazi 9.5
-    if ($Ana) { $d.BackColor = $Renk.Vurgu; $d.ForeColor = [System.Drawing.Color]::White; $d.FlatAppearance.BorderSize = 0; $d.FlatAppearance.MouseOverBackColor = $Renk.VurguKoyu }
+    if ($Ana) {
+        $d.BackColor = $Renk.Vurgu; $d.ForeColor = [System.Drawing.Color]::White; $d.FlatAppearance.BorderSize = 0; $d.FlatAppearance.MouseOverBackColor = $Renk.VurguKoyu
+        $d.add_EnabledChanged({ if ($this.Enabled) { $this.BackColor = $Renk.Vurgu } else { $this.BackColor = $Renk.Cizgi } })
+    }
     else { $d.BackColor = $Renk.Kart; $d.ForeColor = $Renk.Yazi; $d.FlatAppearance.BorderColor = $Renk.Cizgi; $d.FlatAppearance.MouseOverBackColor = $Renk.Zemin }
     return $d
 }
@@ -331,30 +334,30 @@ function Read-Sifre([string]$Baslik, [bool]$Tekrar, [string]$Uyari, [bool]$Unutt
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'Anahtarlar ve Google hesabi'
-$form.ClientSize = New-Object System.Drawing.Size(600, 560)
+$form.ClientSize = New-Object System.Drawing.Size(600, 580)
 $form.StartPosition = 'CenterScreen'; $form.FormBorderStyle = 'FixedSingle'; $form.MaximizeBox = $false; $form.TopMost = $true
 $form.Font = New-Yazi 9.5; $form.BackColor = $Renk.Zemin
 $baslik = New-Object System.Windows.Forms.Label; $baslik.Text = 'Anahtarlarin her bilgisayarda hazir olsun'; $baslik.Font = New-Yazi 14 'Bold'; $baslik.ForeColor = $Renk.Yazi; $baslik.SetBounds(16, 14, 568, 30)
 $alt = New-Object System.Windows.Forms.Label; $alt.Text = 'API anahtarlari ve GitHub hesaplari senin sifrenle sifrelenir; sifre olmadan kimse acamaz.'; $alt.ForeColor = $Renk.Soluk; $alt.SetBounds(16, 46, 568, 20)
 
-$kG = New-Kart 'Google hesabi ile otomatik esitleme' 76 220
+$kG = New-Kart 'Google hesabi ile otomatik esitleme' 76 240
 $gDurum = New-Object System.Windows.Forms.Label; $gDurum.SetBounds(16, 40, 536, 40); $gDurum.ForeColor = $Renk.Soluk
 $gEtiket = New-Object System.Windows.Forms.Label; $gEtiket.Text = 'Gmail adresi:'; $gEtiket.SetBounds(16, 88, 100, 22); $gEtiket.ForeColor = $Renk.Yazi
 $gPosta = New-Object System.Windows.Forms.TextBox; $gPosta.SetBounds(118, 86, 434, 26)
 $bBagla = New-Dugme2 'Google ile baglan' 16 124 170 $true
 $bEsitle = New-Dugme2 'Simdi esitle' 194 124 130 $false
 $bKes = New-Dugme2 'Baglantiyi kes' 332 124 130 $false
-$gNot = New-Object System.Windows.Forms.Label; $gNot.SetBounds(16, 168, 536, 44); $gNot.ForeColor = $Renk.Soluk
+$gNot = New-Object System.Windows.Forms.Label; $gNot.SetBounds(16, 168, 536, 62); $gNot.ForeColor = $Renk.Soluk
 $gNot.Text = "Baglaninca anahtarlar Google Drive'inin gizli uygulama klasorune yedeklenir. Yeni bilgisayarda ayni Gmail ile baglan ve sifreni gir: hepsi yuklenir. Sonra her acilista kendiliginden esitlenir."
 $kG.Controls.AddRange(@($gDurum, $gEtiket, $gPosta, $bBagla, $bEsitle, $bKes, $gNot))
 
-$kD = New-Kart 'Dosya ile aktarma (internetsiz)' 308 112
+$kD = New-Kart 'Dosya ile aktarma (internetsiz)' 328 112
 $bDisa = New-Dugme2 'Disa aktar (bu bilgisayardan)' 16 46 260 $false
 $bIce = New-Dugme2 'Ice aktar (dosyadan)' 292 46 260 $false
 $kD.Controls.AddRange(@($bDisa, $bIce))
 
 $sonuc = New-Object System.Windows.Forms.TextBox; $sonuc.Multiline = $true; $sonuc.ReadOnly = $true; $sonuc.ScrollBars = 'Vertical'
-$sonuc.SetBounds(16, 432, 568, 112); $sonuc.BackColor = $Renk.Kart; $sonuc.BorderStyle = 'FixedSingle'
+$sonuc.SetBounds(16, 452, 568, 112); $sonuc.BackColor = $Renk.Kart; $sonuc.BorderStyle = 'FixedSingle'
 $form.Controls.AddRange(@($baslik, $alt, $kG, $kD, $sonuc))
 
 function Update-GoogleDurum {
