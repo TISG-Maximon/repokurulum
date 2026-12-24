@@ -1,5 +1,5 @@
 {
-  "surum": "1.26.0",
+  "surum": "1.27.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; uygulamadaki 'Kurallari Kopyala' dugmesi bunlardan CLAUDE.md'ye yapistirilacak metni uretir. Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "genel_kurallar": [
@@ -1371,7 +1371,7 @@
         [
           {
             "tur": "uvtool",
-            "paket": "notebooklm-py[browser]"
+            "paket": "notebooklm-py[browser,headless]"
           },
           {
             "tur": "calistir",
@@ -1383,16 +1383,25 @@
           },
           {
             "tur": "etkilesimli",
-            "baslik": "NotebookLM Google girisi",
+            "baslik": "NotebookLM kalici Google girisi",
             "dosya": "notebooklm",
             "argumanlar": [
-              "login"
+              "login",
+              "--master-token",
+              "--account",
+              "{NOTEBOOKLM_HESAP}"
             ],
-            "mesaj": "NotebookLM icin Google hesabinla giris yapman gerekiyor.\r\n\r\nTamam'a basinca ayri bir pencere ve tarayici acilacak (ilk seferde ~170 MB Chromium indirir). Google'a giris yap; giris algilaninca pencere kendiliginden kapanir.\r\n\r\nKurulum bu sirada bekler (en fazla 5 dakika)."
+            "mesaj": "NotebookLM icin kalici giris yapilacak.\r\n\r\nTamam'a basinca ayri bir pencere ve tarayici acilacak (ilk seferde ~170 MB Chromium indirir). Google'a bir kez giris yap; giris algilaninca pencere kendiliginden kapanir.\r\n\r\nBundan sonra NotebookLM oturumu tarayicisiz kendini yeniler; Google sifreni degistirene ya da hesaptan cikis yapana kadar dusmez.\r\n\r\nKurulum bu sirada bekler (en fazla 5 dakika).",
+            "sor": {
+              "ad": "NOTEBOOKLM_HESAP",
+              "url": "https://notebooklm.google.com",
+              "acik": true,
+              "aciklama": "NotebookLM icin kullanacagin Google (Gmail) adresini yaz.\nKalici giris bu hesaba genis erisim veren bir anahtar uretir; bu yuzden NotebookLM icin ayri/ikincil bir Google hesabi onerilir.\nAnahtar yalniz bu bilgisayarda (~/.notebooklm) kalir, baska yere gonderilmez."
+            }
           }
         ]
       ],
-      "kurulum_notu": "NotebookLM girisi yapildi. Gayriresmi API'dir; ayri/ikincil bir Google hesabi onerilir. Giris suresi dolarsa setup'ta satir 'Giris gerekli' olur, Secilenleri Kur ile tekrar giris yapilir.",
+      "kurulum_notu": "NotebookLM kalici girisle (master token) baglandi: oturum tarayicisiz kendini yeniler. Gayriresmi API'dir; ayri/ikincil bir Google hesabi onerilir. Google sifresi degisirse ya da hesaptan cikis yapilirsa satir 'Giris gerekli' olur, Secilenleri Kur ile tekrar giris yapilir.",
       "kurallar": [
         {
           "ihtiyac": "kaynak",
@@ -1426,7 +1435,7 @@
           "check",
           "--json"
         ],
-        "icerir_regex": "\"status\"\\s*:\\s*\"ok\""
+        "icerir_regex": "\"status\"\\s*:\\s*\"ok\"[\\s\\S]*\"master_token\"\\s*:\\s*\\{[^}]*\"present\"\\s*:\\s*true"
       }
     },
     {
@@ -1485,7 +1494,7 @@
           "zaman_asimi": 300
         }
       ],
-      "kurulum_notu": "NotebookLM oturumu 2 saatte bir yenilenir (Gorev Zamanlayici: 'RepoKurulum NotebookLM tazele'). Log: %LOCALAPPDATA%\\RepoKurulum\\logs\\notebooklm-tazele.log. Yine de koparsa: notebooklm login",
+      "kurulum_notu": "NotebookLM oturumu 2 saatte bir yenilenir (Gorev Zamanlayici: 'RepoKurulum NotebookLM tazele'); kalici girisle cerezler gerektiginde tarayicisiz yeniden uretilir. Log: %LOCALAPPDATA%\\RepoKurulum\\logs\\notebooklm-tazele.log",
       "kurallar": [
         {
           "ihtiyac": "kaynak",

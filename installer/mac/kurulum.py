@@ -455,11 +455,14 @@ def adim(a):
         if not komut_var(a["dosya"]):
             yaz(f"Komut bulunamadi: {a['dosya']}", "HATA")
             return 127
+        if a.get("sor") and not gizli_al(a["sor"], a["baslik"]):
+            yaz(f"{a['baslik']} atlandi: {a['sor']['ad']} girilmedi", "UYARI")
+            return 0
         print()
         yaz(a["baslik"], "BASLIK")
         print(a.get("mesaj", "").replace("\r\n", "\n").replace("Tamam'a basinca", "Enter'a basinca").replace("ayri bir pencere ve ", ""))
         sor("Hazirsan Enter'a bas...")
-        return subprocess.run([a["dosya"]] + list(a.get("argumanlar") or [])).returncode
+        return subprocess.run([a["dosya"]] + [yol_ac(x) for x in (a.get("argumanlar") or [])]).returncode
     yaz(f"Mac'te desteklenmeyen adim: {t}", "HATA")
     return 1
 

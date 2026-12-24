@@ -225,7 +225,7 @@ function Request-Gizli($Gizli, [string]$BilesenAdi) {
     }
     $t = New-Object System.Windows.Forms.TextBox
     $t.SetBounds(12, 76 + $ekY, 480, 24)
-    $t.UseSystemPasswordChar = $true
+    $t.UseSystemPasswordChar = -not [bool]$Gizli.acik
     $c = New-Object System.Windows.Forms.CheckBox
     $c.Text = 'Kullanici ortam degiskeni olarak kalici kaydet'
     $c.Checked = $true
@@ -572,11 +572,16 @@ function Invoke-Adim($A) {
                 Write-Log "$($A.baslik) sessiz kurulumda yapilamaz. Elle calistir: $komutMetni" 'UYARI'
                 return 0
             }
+            if ($A.sor -and -not (Request-Gizli $A.sor $A.baslik)) {
+                Write-Log "$($A.baslik) atlandi: $($A.sor.ad) girilmedi" 'UYARI'
+                return 0
+            }
+            $komutMetni = "$($A.dosya) " + ((@($A.argumanlar) | ForEach-Object { Expand-Deger $_ }) -join ' ')
             Update-EnvPath
             $c = Get-Command $A.dosya -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
             if (-not $c) { Write-Log "Komut bulunamadi: $($A.dosya)" 'HATA'; return 9009 }
             [System.Windows.Forms.MessageBox]::Show($A.mesaj, "Repo Kurulum - $($A.baslik)") | Out-Null
-            $argMetni = (@($A.argumanlar) | ForEach-Object { Format-Arguman $_ }) -join ' '
+            $argMetni = (@($A.argumanlar) | ForEach-Object { Format-Arguman (Expand-Deger $_) }) -join ' '
             Write-Log "> $komutMetni (ayri pencerede, bitmesi bekleniyor)"
             $p = Start-Process -FilePath $c.Source -ArgumentList $argMetni -PassThru
             $sw = [System.Diagnostics.Stopwatch]::StartNew()
