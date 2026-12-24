@@ -6,6 +6,28 @@ $Tur = 200000
 $Yapilandirma = Join-Path $PSScriptRoot 'bilesenler.json'
 . (Join-Path $PSScriptRoot 'google.ps1')
 
+$TurAlt = 100000; $TurUst = 2000000
+function Get-SabitAdlar {
+    $adlar = New-Object System.Collections.Generic.List[string]
+    try {
+        $c = [IO.File]::ReadAllText($Yapilandirma, $Utf8) | ConvertFrom-Json
+        foreach ($b in @($c.bilesenler)) { foreach ($g in @($b.gizli)) { if ($g -and $g.ad -and -not $adlar.Contains([string]$g.ad)) { $adlar.Add([string]$g.ad) } } }
+    } catch { }
+    foreach ($ad in 'GLM_MODEL', 'GOOGLE_API_KEY') { if (-not $adlar.Contains($ad)) { $adlar.Add($ad) } }
+    return $adlar
+}
+function Test-IzinliAd([string]$Ad) {
+    if ($Ad -cmatch '^GITHUB_(PAT|GIRIS|MCP)_[A-Za-z0-9_]{1,64}$') { return $true }
+    if ($null -eq $script:SabitAdlar) { $script:SabitAdlar = Get-SabitAdlar }
+    return $script:SabitAdlar.Contains($Ad)
+}
+function Test-IzinliDeger([string]$Deger) { return ($Deger -and $Deger.Length -le 8192 -and $Deger -notmatch "[\r\n\x00]") }
+function Test-GithubDegeri([string]$Ad, [string]$Deger) {
+    if ($Ad -like 'GITHUB_PAT_*') { return ($Deger -cmatch '^(ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{10,255}$') }
+    if ($Ad -like 'GITHUB_GIRIS_*') { return ($Deger -cmatch '^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$') }
+    if ($Ad -like 'GITHUB_MCP_*') { return ($Deger -cmatch '^github(-[a-z0-9_-]{1,40})?$') }
+    return $true
+}
 function Get-AnahtarAdlari {
     $adlar = New-Object System.Collections.Generic.List[string]
     try {
@@ -23,8 +45,8 @@ function Get-Deger([string]$Ad) {
     if (-not $v) { $v = [Environment]::GetEnvironmentVariable($Ad, 'Process') }
     return $v
 }
-function Get-Turetilmis([string]$Sifre, [byte[]]$Tuz) {
-    $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes($Sifre, $Tuz, $Tur, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+function Get-Turetilmis([string]$Sifre, [byte[]]$Tuz, [int]$Kac) {
+    $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes($Sifre, $Tuz, $Kac, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
     $b = $kdf.GetBytes(64)
     $kdf.Dispose()
     return ,$b
@@ -57,10 +79,11 @@ function Get-Rastgele([int]$n) {
     return ,$b
 }
 function New-Zarf([string]$Sifre, $Ortam) {
+    if (-not $Sifre -or $Sifre.Length -lt 8) { throw 'Sifre en az 8 karakter olmali.' }
     $icerik = [ordered]@{ repokurulum_aktarim = 1; tarih = (Get-Date).ToString('o'); ortam = $Ortam }
     $acik = $Utf8.GetBytes(($icerik | ConvertTo-Json -Depth 5 -Compress))
     $tuz = Get-Rastgele 16; $nonce = Get-Rastgele 16
-    $k = Get-Turetilmis $Sifre $tuz
+    $k = Get-Turetilmis $Sifre $tuz $Tur
     $kSif = [byte[]]$k[0..31]; $kImza = [byte[]]$k[32..63]
     $sifreli = Invoke-Akis $kSif $nonce $acik
     $imza = Get-Imza $kImza ([byte[]]($tuz + $nonce + $sifreli))
@@ -76,8 +99,10 @@ function Read-Zarf([string]$Json, [string]$Sifre) {
     if ($z.bicim -ne 'repokurulum-anahtar-1') { throw 'Bu dosya bir Repo Kurulum anahtar dosyasi degil.' }
     $tuz = [Convert]::FromBase64String($z.tuz); $nonce = [Convert]::FromBase64String($z.nonce)
     $sifreli = [Convert]::FromBase64String($z.veri); $imza = [Convert]::FromBase64String($z.imza)
-    $script:Tur = [int]$z.tur
-    $k = Get-Turetilmis $Sifre $tuz
+    $dosyaTur = 0
+    if (-not [int]::TryParse([string]$z.tur, [ref]$dosyaTur) -or $dosyaTur -lt $TurAlt -or $dosyaTur -gt $TurUst) { throw 'Dosya gecersiz (sifreleme ayari kabul edilmiyor).' }
+    if ($tuz.Length -ne 16 -or $nonce.Length -ne 16 -or $imza.Length -ne 32) { throw 'Dosya gecersiz.' }
+    $k = Get-Turetilmis $Sifre $tuz $dosyaTur
     $kSif = [byte[]]$k[0..31]; $kImza = [byte[]]$k[32..63]
     $beklenen = Get-Imza $kImza ([byte[]]($tuz + $nonce + $sifreli))
     $fark = $beklenen.Length -bxor $imza.Length
@@ -88,13 +113,22 @@ function Read-Zarf([string]$Json, [string]$Sifre) {
 }
 function Get-YerelOrtam {
     $ortam = [ordered]@{}
-    foreach ($ad in (Get-AnahtarAdlari)) { $v = Get-Deger $ad; if ($v) { $ortam[$ad] = $v } }
+    foreach ($ad in (Get-AnahtarAdlari)) { $v = Get-Deger $ad; if ($v -and (Test-IzinliAd $ad) -and (Test-IzinliDeger $v) -and (Test-GithubDegeri $ad $v)) { $ortam[$ad] = $v } }
     return $ortam
+}
+function Select-Izinli($Tablo) {
+    $t = [ordered]@{}
+    $script:Reddedilen = @()
+    foreach ($ad in @($Tablo.Keys)) {
+        if ((Test-IzinliAd $ad) -and (Test-IzinliDeger ([string]$Tablo[$ad])) -and (Test-GithubDegeri $ad ([string]$Tablo[$ad]))) { $t[$ad] = [string]$Tablo[$ad] } else { $script:Reddedilen += $ad }
+    }
+    return $t
 }
 function Set-Ortam($Degerler) {
     $adlar = @()
+    $Degerler = Select-Izinli $Degerler
+    if ($script:Reddedilen) { [Console]::Error.WriteLine('Izin verilmeyen adlar atlandi: ' + (@($script:Reddedilen | Select-Object -First 20) -join ', ')) }
     foreach ($ad in @($Degerler.Keys)) {
-        if ($ad -notmatch '^[A-Za-z_][A-Za-z0-9_]*$' -or -not $Degerler[$ad]) { continue }
         [Environment]::SetEnvironmentVariable($ad, [string]$Degerler[$ad], 'User')
         Set-Item -Path ('Env:' + $ad) -Value ([string]$Degerler[$ad])
         $adlar += $ad
@@ -137,7 +171,7 @@ function Sync-Google {
     $uzak = [ordered]@{}
     $alinan = @()
     if ($dosya) {
-        $uzak = ConvertTo-Tablo (Read-Zarf (Get-DriveIcerik $erisim $dosya.id) $sifre).ortam
+        $uzak = Select-Izinli (ConvertTo-Tablo (Read-Zarf (Get-DriveIcerik $erisim $dosya.id) $sifre).ortam)
         if ([string]$dosya.modifiedTime -ne [string]$d.son_esitleme) {
             $degisen = [ordered]@{}
             foreach ($k in @($uzak.Keys)) { if ((Get-Deger $k) -cne $uzak[$k]) { $degisen[$k] = $uzak[$k] } }
@@ -161,6 +195,7 @@ function Sync-Google {
 }
 function Connect-GoogleHesap([string]$Eposta, [scriptblock]$SifreIste) {
     $o = Connect-Google $Eposta
+    if ($Eposta -and $o.Eposta -and $o.Eposta -ine $Eposta.Trim()) { throw ("Google'da farkli bir hesapla giris yapildi ($($o.Eposta)); yazdigin adres $Eposta. Dogru hesabi secip tekrar dene.") }
     $erisim = $o.Erisim
     $dosya = Find-DriveDosya $erisim
     $alinan = @()
@@ -390,5 +425,16 @@ $bIce.add_Click({
     Invoke-Mesgul { $a = Import-Anahtarlar $ad.FileName $s; $sonuc.Text = "$($a.Count) anahtar tanimlandi: $($a -join ', ')`r`nRepo Kurulum'da 'Durumu Yenile'ye bas; anahtar sorulmaz. Dosyayi artik silebilirsin." }
 })
 Update-GoogleDurum
-if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') { $form.add_Shown({ [Console]::WriteLine('AKTAR_ARAYUZ_OK'); $form.Close() }) }
+if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') {
+    $form.add_Shown({
+        try {
+            for ($i = 0; $i -lt 10; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+            $bmp = New-Object System.Drawing.Bitmap($form.Width, $form.Height)
+            $form.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
+            $ld = Join-Path $env:LOCALAPPDATA 'RepoKurulum\logs'; New-Item -ItemType Directory -Force -Path $ld | Out-Null
+            $bmp.Save((Join-Path $ld 'aktar.png'), [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+        } catch { }
+        [Console]::WriteLine('AKTAR_ARAYUZ_OK'); $form.Close()
+    })
+}
 [void]$form.ShowDialog()

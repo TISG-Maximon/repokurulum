@@ -185,9 +185,21 @@ ORTAM_BASI = [
 
 def ortam_kaydet(d):
     VERI.mkdir(parents=True, exist_ok=True)
-    satirlar = ORTAM_BASI + [f"export {k}='" + v.replace("'", "'\\''") + "'" for k, v in d.items()]
-    ORTAM_DOSYASI.write_text("\n".join(satirlar) + "\n", encoding="utf-8")
-    os.chmod(ORTAM_DOSYASI, 0o600)
+    satirlar = ORTAM_BASI + [f"export {k}='" + v.replace("'", "'\\''") + "'" for k, v in d.items()
+                             if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) and deger_izinli(v)]
+    yeni = ORTAM_DOSYASI.with_suffix(".tmp")
+    try:
+        yeni.unlink()
+    except OSError:
+        pass
+    fd = os.open(yeni, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write("\n".join(satirlar) + "\n")
+    os.replace(yeni, ORTAM_DOSYASI)
+
+
+def deger_izinli(v):
+    return bool(v) and len(v) <= 8192 and not re.search(r"[\r\n\x00]", v)
 
 
 def ortam_yaz(ad, deger):
@@ -562,16 +574,42 @@ def anahtar_adlari(cfg):
     return adlar
 
 
+def sabit_adlar(cfg):
+    adlar = {g["ad"] for b in cfg["bilesenler"] for g in (b.get("gizli") or []) if g.get("ad")}
+    return adlar | {"GLM_MODEL", "GOOGLE_API_KEY", "PIPER_SESLER"}
+
+
+def ad_izinli(ad):
+    return bool(re.fullmatch(r"GITHUB_(PAT|GIRIS|MCP)_[A-Za-z0-9_]{1,64}", ad)) or ad in sabit_adlar(CFG)
+
+
+def github_degeri(ad, v):
+    if ad.startswith("GITHUB_PAT_"):
+        return bool(re.fullmatch(r"(ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{10,255}", v))
+    if ad.startswith("GITHUB_GIRIS_"):
+        return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}", v))
+    if ad.startswith("GITHUB_MCP_"):
+        return bool(re.fullmatch(r"github(-[a-z0-9_-]{1,40})?", v))
+    return True
+
+
+def izinliler(tablo):
+    return {k: str(v) for k, v in (tablo or {}).items() if ad_izinli(k) and deger_izinli(str(v)) and github_degeri(k, str(v))}
+
+
 def yerel_ortam(cfg):
     kayitli = ortam_oku()
     ortam = {ad: os.environ.get(ad) or kayitli.get(ad) for ad in anahtar_adlari(cfg)}
-    return {k: v for k, v in ortam.items() if v}
+    return izinliler({k: v for k, v in ortam.items() if v})
 
 
 def ortami_yukle(degerler):
     adlar = []
-    for ad, deger in (degerler or {}).items():
-        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", ad) and deger:
+    reddedilen = [k for k in (degerler or {}) if k not in izinliler(degerler)]
+    if reddedilen:
+        yaz("Izin verilmeyen adlar atlandi: " + ", ".join(reddedilen[:20]), "UYARI")
+    for ad, deger in izinliler(degerler).items():
+        if deger:
             ortam_yaz(ad, str(deger))
             GIZLILER[ad] = str(deger)
             adlar.append(ad)
@@ -602,7 +640,7 @@ def google_esitle(cfg):
     dosya = gesit.dosya_bul(erisim)
     uzak, alinan = {}, []
     if dosya:
-        uzak = {k: str(v) for k, v in (aktar_mod.zarf_oku(gesit.indir(erisim, dosya["id"]), d["sifre"]).get("ortam") or {}).items()}
+        uzak = izinliler(aktar_mod.zarf_oku(gesit.indir(erisim, dosya["id"]), d["sifre"]).get("ortam"))
         if str(dosya.get("modifiedTime")) != str(d.get("son_esitleme")):
             yerel = yerel_ortam(cfg)
             alinan = ortami_yukle({k: v for k, v in uzak.items() if yerel.get(k) != v})
@@ -620,6 +658,8 @@ def google_esitle(cfg):
 
 def google_bagla(cfg, eposta):
     o = gesit.baglan(KOK, eposta)
+    if eposta and o.get("eposta") and o["eposta"].lower() != eposta.strip().lower():
+        raise RuntimeError(f"Google'da farkli bir hesapla giris yapildi ({o['eposta']}); yazdigin adres {eposta}. Dogru hesabi secip tekrar dene.")
     dosya = gesit.dosya_bul(o["erisim"])
     alinan = []
     if dosya:

@@ -5,6 +5,7 @@ $GoogleKapsam = 'openid email https://www.googleapis.com/auth/drive.appdata'
 
 function Get-GoogleUclar {
     $t = $env:REPOKURULUM_GOOGLE_TEST_URL
+    if ($t -and $t -notmatch '^http://(127\.0\.0\.1|localhost):\d{2,5}/?$') { $t = $null }
     if ($t) {
         $t = $t.TrimEnd('/')
         return @{ Yetki = "$t/auth"; Token = "$t/token"; Drive = "$t/drive/v3"; Yukle = "$t/upload/drive/v3" }
@@ -12,7 +13,8 @@ function Get-GoogleUclar {
     return @{ Yetki = 'https://accounts.google.com/o/oauth2/v2/auth'; Token = 'https://oauth2.googleapis.com/token'; Drive = 'https://www.googleapis.com/drive/v3'; Yukle = 'https://www.googleapis.com/upload/drive/v3' }
 }
 function Get-GoogleIstemci {
-    $yol = $env:REPOKURULUM_GOOGLE_ISTEMCI
+    $yol = $null
+    if ((Get-GoogleUclar).Token -like 'http://*') { $yol = $env:REPOKURULUM_GOOGLE_ISTEMCI }
     if (-not $yol) { $yol = Join-Path $PSScriptRoot 'google-istemci.json' }
     if (-not (Test-Path -LiteralPath $yol)) { return $null }
     try { $j = [IO.File]::ReadAllText($yol) | ConvertFrom-Json } catch { return $null }
@@ -77,10 +79,16 @@ function Connect-Google([string]$Eposta) {
                 continue
             }
             $istemci = $dinle.AcceptTcpClient()
+            $istemci.ReceiveTimeout = 5000; $istemci.SendTimeout = 5000
             $akis = $istemci.GetStream()
+            $akis.ReadTimeout = 5000
             $okuyucu = New-Object IO.StreamReader($akis)
-            $ilk = [string]$okuyucu.ReadLine()
-            while ($true) { $s = $okuyucu.ReadLine(); if ($null -eq $s -or $s -eq '') { break } }
+            $ilk = ''
+            try {
+                $ilk = [string]$okuyucu.ReadLine()
+                $n = 0
+                while ($n -lt 100) { $s = $okuyucu.ReadLine(); $n++; if ($null -eq $s -or $s -eq '') { break } }
+            } catch { $istemci.Close(); continue }
             $p = @{}
             $parca = ($ilk -split ' ')
             if ($parca.Count -gt 1 -and $parca[1] -match '\?(.*)$') {
@@ -89,14 +97,16 @@ function Connect-Google([string]$Eposta) {
                     if ($kv.Count -eq 2) { $p[$kv[0]] = [Uri]::UnescapeDataString($kv[1].Replace('+', ' ')) }
                 }
             }
+            $durumTutar = ([string]$p['state'] -ceq $durum)
             $mesaj = 'Repo Kurulum: Google girisi tamamlandi. Bu sekmeyi kapatabilirsin.'
-            if ($p['error']) { $mesaj = 'Repo Kurulum: Google girisi yapilmadi (' + $p['error'] + ').' }
+            if ($durumTutar -and $p['error']) { $mesaj = 'Repo Kurulum: Google girisi yapilmadi. Pencereye donup tekrar deneyebilirsin.' }
+            elseif (-not $durumTutar) { $mesaj = 'Repo Kurulum: bu istek tanimadigim bir girise ait.' }
             $govde = [Text.Encoding]::UTF8.GetBytes("<html><head><meta charset='utf-8'></head><body style='font-family:sans-serif;padding:40px'><h2>$mesaj</h2></body></html>")
             $bas = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Type: text/html; charset=utf-8`r`nContent-Length: $($govde.Length)`r`nConnection: close`r`n`r`n")
             $akis.Write($bas, 0, $bas.Length); $akis.Write($govde, 0, $govde.Length); $akis.Flush()
             $istemci.Close()
-            if ($p['error']) { throw ('Google girisi yapilmadi: ' + $p['error']) }
-            if ($p['code'] -and $p['state'] -ceq $durum) { $kod = $p['code'] }
+            if ($durumTutar -and $p['error']) { throw ('Google girisi yapilmadi: ' + ([string]$p['error'] -replace '[^A-Za-z0-9_]', '')) }
+            if ($durumTutar -and $p['code']) { $kod = $p['code'] }
         }
     } finally { $dinle.Stop() }
     if (-not $kod) { throw 'Google girisi 5 dakika icinde tamamlanmadi.' }

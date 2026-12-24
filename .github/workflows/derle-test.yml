@@ -506,7 +506,7 @@ jobs:
           Write-Host ($h -join ' | ')
           if ($h.Count -lt 2 -or $h[0] -ne '' -or $h[1] -notlike '*repokurulum-github.ps1*-Kimlik') { Write-Host '::error::git kimlik yardimcisi ayarlanmadi'; exit 1 }
           if ((git config --global --get credential.https://github.com.useHttpPath) -ne 'true') { Write-Host '::error::useHttpPath yok'; exit 1 }
-          $ek = @{ 'GITHUB_PAT_GITHUB_YANLIS' = 'gecersiz_123'; 'GITHUB_GIRIS_GITHUB_YANLIS' = 'yanlis-hesap'; 'GITHUB_PAT_GITHUB_DOGRU' = $env:TEST_TOKEN; 'GITHUB_GIRIS_GITHUB_DOGRU' = 'dogru-hesap'; 'GITHUB_PAT_GITHUB_SAHIP' = 'sahte_456'; 'GITHUB_GIRIS_GITHUB_SAHIP' = 'TISG-Maximon' }
+          $ek = @{ 'GITHUB_PAT_GITHUB_YANLIS' = 'ghp_gecersiz1234567890'; 'GITHUB_GIRIS_GITHUB_YANLIS' = 'yanlis-hesap'; 'GITHUB_PAT_GITHUB_DOGRU' = $env:TEST_TOKEN; 'GITHUB_GIRIS_GITHUB_DOGRU' = 'dogru-hesap'; 'GITHUB_PAT_GITHUB_SAHIP' = 'ghp_sahte4567890123'; 'GITHUB_GIRIS_GITHUB_SAHIP' = 'TISG-Maximon' }
           foreach ($k in $ek.Keys) { [Environment]::SetEnvironmentVariable($k, $ek[$k], 'User') }
           $es = "$env:LOCALAPPDATA\RepoKurulum\github-repo-hesap.json"; Remove-Item $es -ErrorAction SilentlyContinue
           $env:GCM_INTERACTIVE = 'never'; $env:GIT_TERMINAL_PROMPT = '0'
@@ -534,7 +534,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $ak = "$PWD\installer\aktar.ps1"
-          $deg = @{ 'GEMINI_API_KEY' = 'test-gemini-111'; 'ZAI_API_KEY' = 'test-zai-222'; 'GITHUB_PAT_GITHUB_AKTARDENEME' = 'ghp_test333'; 'GITHUB_GIRIS_GITHUB_AKTARDENEME' = 'aktar-deneme'; 'GITHUB_MCP_GITHUB_AKTARDENEME' = 'github-aktardeneme' }
+          $deg = @{ 'GEMINI_API_KEY' = 'test-gemini-111'; 'ZAI_API_KEY' = 'test-zai-222'; 'GITHUB_PAT_GITHUB_AKTARDENEME' = 'ghp_test3333333333'; 'GITHUB_GIRIS_GITHUB_AKTARDENEME' = 'aktar-deneme'; 'GITHUB_MCP_GITHUB_AKTARDENEME' = 'github-aktardeneme' }
           $once = @{}
           foreach ($k in $deg.Keys) { $once[$k] = [Environment]::GetEnvironmentVariable($k, 'User'); [Environment]::SetEnvironmentVariable($k, $deg[$k], 'User') }
           $f = Join-Path $env:RUNNER_TEMP 'anahtar.rka'
@@ -826,6 +826,17 @@ jobs:
           if (-not (Select-String -Path $log.FullName -Pattern 'ARAYUZ_OK' -Quiet)) { Write-Host '::error::Arayuz acilmadi'; exit 1 }
           if (-not (Select-String -Path $log.FullName -Pattern 'Son Pencereleri Ac \(\d+\)' -Quiet)) { Write-Host '::error::Son Pencereleri Ac sayisi gosterilmedi'; exit 1 }
           if (Test-Path "$ga.yedek") { Move-Item "$ga.yedek" $ga -Force }
+          $env:REPOKURULUM_ARAYUZ_TEST = '1'; $env:REPOKURULUM_GOOGLE_ISTEMCI = $null
+          & powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$PWD\installer\aktar.ps1" | Out-Null
+          foreach ($png in 'arayuz.png', 'aktar.png') {
+            $yol = "$env:LOCALAPPDATA\RepoKurulum\logs\$png"
+            if (Test-Path $yol) {
+              $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($yol))
+              Write-Host "EKRAN_BASLA $png"
+              for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Host ('EKRAN ' + $b.Substring($i, [Math]::Min(4000, $b.Length - $i))) }
+              Write-Host "EKRAN_BITIS $png"
+            } else { Write-Host "::warning::$png olusturulamadi" }
+          }
           if (Select-String -Path $log.FullName -Pattern 'Beklenmeyen hata|\[HATA\]' -Quiet) { Write-Host '::error::Arayuzde hata'; exit 1 }
 
       - name: Tek satirlik baslatma (bootstrap) - bu commit ile, bosluklu kullanici yolu

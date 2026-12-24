@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import ssl
 import threading
@@ -21,6 +22,8 @@ DURUM = Path.home() / ".repokurulum" / "google.json"
 
 def uclar():
     t = (os.environ.get("REPOKURULUM_GOOGLE_TEST_URL") or "").rstrip("/")
+    if t and not re.fullmatch(r"http://(127\.0\.0\.1|localhost):\d{2,5}", t):
+        t = ""
     if t:
         return {"yetki": t + "/auth", "token": t + "/token", "drive": t + "/drive/v3", "yukle": t + "/upload/drive/v3"}
     return {"yetki": "https://accounts.google.com/o/oauth2/v2/auth", "token": "https://oauth2.googleapis.com/token",
@@ -28,7 +31,8 @@ def uclar():
 
 
 def istemci(kok):
-    yol = Path(os.environ.get("REPOKURULUM_GOOGLE_ISTEMCI") or Path(kok) / "installer" / "google-istemci.json")
+    test = uclar()["token"].startswith("http://")
+    yol = Path((os.environ.get("REPOKURULUM_GOOGLE_ISTEMCI") if test else None) or Path(kok) / "installer" / "google-istemci.json")
     try:
         j = json.loads(yol.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
@@ -78,13 +82,20 @@ def baglan(kok, eposta):
         def log_message(self, *a):
             pass
 
+        def setup(self):
+            super().setup()
+            self.request.settimeout(5)
+
         def do_GET(self):
             q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(self.path).query))
+            tutar = secrets.compare_digest(q.get("state", "").encode(), durum.encode())
             mesaj = "Repo Kurulum: Google girisi tamamlandi. Bu sekmeyi kapatabilirsin."
-            if q.get("error"):
-                mesaj = f"Repo Kurulum: Google girisi yapilmadi ({q['error']})."
-                sonuc["hata"] = q["error"]
-            elif q.get("code") and secrets.compare_digest(q.get("state", ""), durum):
+            if not tutar:
+                mesaj = "Repo Kurulum: bu istek tanimadigim bir girise ait."
+            elif q.get("error"):
+                mesaj = "Repo Kurulum: Google girisi yapilmadi. Terminale donup tekrar deneyebilirsin."
+                sonuc["hata"] = re.sub(r"[^A-Za-z0-9_]", "", q["error"])
+            elif q.get("code"):
                 sonuc["kod"] = q["code"]
             govde = f"<html><head><meta charset='utf-8'></head><body style='font-family:sans-serif;padding:40px'><h2>{mesaj}</h2></body></html>".encode()
             self.send_response(200)
@@ -174,7 +185,11 @@ def durum_oku():
 def durum_yaz(d):
     DURUM.parent.mkdir(parents=True, exist_ok=True)
     yeni = DURUM.with_suffix(".tmp")
-    fd = os.open(yeni, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        yeni.unlink()
+    except OSError:
+        pass
+    fd = os.open(yeni, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(d, f, indent=2)
     os.replace(yeni, DURUM)

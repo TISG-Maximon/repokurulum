@@ -7,6 +7,7 @@ import json
 import os
 
 TUR = 200000
+TUR_ALT, TUR_UST = 100000, 2000000
 BICIM = "repokurulum-anahtar-1"
 
 
@@ -25,6 +26,8 @@ def turet(sifre, tuz, tur):
 
 
 def zarf_olustur(sifre, ortam):
+    if not sifre or len(sifre) < 8:
+        raise ValueError("Sifre en az 8 karakter olmali.")
     acik = json.dumps({"repokurulum_aktarim": 1, "tarih": datetime.datetime.now().isoformat(), "ortam": ortam},
                       ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     tuz, nonce = os.urandom(16), os.urandom(16)
@@ -41,7 +44,13 @@ def zarf_oku(metin, sifre):
     if z.get("bicim") != BICIM:
         raise ValueError("Bu dosya bir Repo Kurulum anahtar dosyasi degil.")
     tuz, nonce, sifreli, imza = (base64.b64decode(z[k]) for k in ("tuz", "nonce", "veri", "imza"))
-    k_sif, k_imza = turet(sifre, tuz, int(z["tur"]))
+    try:
+        tur = int(z["tur"])
+    except (TypeError, ValueError):
+        tur = 0
+    if not TUR_ALT <= tur <= TUR_UST or len(tuz) != 16 or len(nonce) != 16 or len(imza) != 32:
+        raise ValueError("Dosya gecersiz (sifreleme ayari kabul edilmiyor).")
+    k_sif, k_imza = turet(sifre, tuz, tur)
     if not hmac.compare_digest(hmac.new(k_imza, tuz + nonce + sifreli, hashlib.sha256).digest(), imza):
         raise ValueError("Sifre yanlis ya da dosya bozuk.")
     return json.loads(akis(k_sif, nonce, sifreli).decode("utf-8"))

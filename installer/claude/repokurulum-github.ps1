@@ -7,6 +7,8 @@ $JsonYolu = Join-Path $env:USERPROFILE '.claude.json'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:USERPROFILE\.local\bin;$env:APPDATA\npm"
 
+function Test-TokenBicimi([string]$t) { return ($t -cmatch '^(ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{10,255}$') }
+function Test-GirisBicimi([string]$g) { return ($g -cmatch '^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$') }
 function Get-DuzAd([string]$s) {
     $t = $s.Trim().ToLower()
     $t = $t.Replace([string][char]0x00E7, 'c').Replace([string][char]0x011F, 'g').Replace([string][char]0x0131, 'i').Replace([string][char]0x00F6, 'o').Replace([string][char]0x015F, 's').Replace([string][char]0x00FC, 'u')
@@ -33,6 +35,7 @@ function Test-Token([string]$Token) {
 }
 function Add-Hesap([string]$Ad, [string]$Token) {
     $Token = $Token.Trim()
+    if (-not (Test-TokenBicimi $Token)) { return 'Token gecersiz (GitHub token bicimi degil).' }
     $login = Test-Token $Token
     if (-not $login) { return 'Token gecersiz ya da GitHub erisilemedi.' }
     $ad = Get-DuzAd $Ad
@@ -64,11 +67,13 @@ function Get-TokenHesaplari {
     $ortam = [Environment]::GetEnvironmentVariables('User')
     foreach ($ad in @($ortam.Keys | Sort-Object)) {
         if ($ad -notmatch '^GITHUB_PAT(_.+)?$') { continue }
+        $ek = $Matches[1]
         $tok = [string]$ortam[$ad]
-        if (-not $tok -or $gorulen.ContainsKey($tok)) { continue }
+        if (-not (Test-TokenBicimi $tok) -or $gorulen.ContainsKey($tok)) { continue }
         $gorulen[$tok] = $true
         $giris = ''
-        if ($Matches[1]) { $giris = [string]$ortam['GITHUB_GIRIS' + $Matches[1]] }
+        if ($ek) { $giris = [string]$ortam['GITHUB_GIRIS' + $ek] }
+        if ($giris -and -not (Test-GirisBicimi $giris)) { $giris = '' }
         $liste += [pscustomobject]@{ Token = $tok; Giris = $giris }
     }
     return $liste
@@ -129,7 +134,7 @@ function Invoke-Kimlik([string]$Islem) {
         $i = $satir.IndexOf('=')
         if ($i -gt 0) { $alan[$satir.Substring(0, $i)] = $satir.Substring($i + 1) }
     }
-    if ($alan['host'] -ne 'github.com') { return }
+    if ($alan['host'] -ne 'github.com' -or $alan['protocol'] -ne 'https') { return }
     $repo = ([string]$alan['path']).Trim('/') -replace '\.git$', ''
     if ($repo) { $repo = (($repo -split '/')[0..1]) -join '/' }
     if ($Islem -eq 'erase') {
@@ -175,8 +180,11 @@ function Sync-Hesaplar {
         $anahtar = $Matches[1]
         $mcp = [string]$ortam['GITHUB_MCP_' + $anahtar]
         if (-not $mcp) { $mcp = $anahtar.ToLower().Replace('_', '-') }
-        if ($mcp -notmatch '^github(-[a-z0-9_-]+)?$' -or $kayitli -contains $mcp) { continue }
+        if ($mcp -cnotmatch '^github(-[a-z0-9_-]{1,40})?$' -or $kayitli -contains $mcp) { continue }
         $tok = [string]$ortam[$ad]
+        if (-not (Test-TokenBicimi $tok)) { continue }
+        $gercek = Test-Token $tok
+        if ($gercek -and [string]$ortam['GITHUB_GIRIS_' + $anahtar] -cne $gercek) { [Environment]::SetEnvironmentVariable('GITHUB_GIRIS_' + $anahtar, $gercek, 'User') }
         & cmd /d /c "claude mcp remove $mcp -s user" 2>&1 | Out-Null
         & cmd /d /c "claude mcp add -s user --transport http $mcp $McpUrl -H `"Authorization: Bearer $tok`"" 2>&1 | Out-Null
         if ($LASTEXITCODE -eq 0) { $sonuc += $mcp }

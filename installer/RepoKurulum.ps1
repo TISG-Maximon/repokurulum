@@ -951,28 +951,56 @@ trap {
     continue
 }
 
-$form = New-Object System.Windows.Forms.Form
-$form.Text = "Repo Kurulum $($Config.surum) - Claude Code / MCP / Skill"
-$form.Size = New-Object System.Drawing.Size(1000, 720)
-$form.MinimumSize = New-Object System.Drawing.Size(820, 560)
-$form.StartPosition = 'CenterScreen'
-$form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
+$Tema = @{
+    Zemin = [System.Drawing.Color]::FromArgb(246, 247, 249); Kart = [System.Drawing.Color]::White
+    Cizgi = [System.Drawing.Color]::FromArgb(224, 228, 233); Yazi = [System.Drawing.Color]::FromArgb(31, 35, 40)
+    Soluk = [System.Drawing.Color]::FromArgb(101, 109, 118)
+    Claude = [System.Drawing.Color]::FromArgb(217, 119, 87); ClaudeKoyu = [System.Drawing.Color]::FromArgb(191, 98, 68)
+    Glm = [System.Drawing.Color]::FromArgb(37, 99, 235); GlmAcik = [System.Drawing.Color]::FromArgb(236, 242, 254)
+    Yesil = [System.Drawing.Color]::FromArgb(26, 127, 55); Kirmizi = [System.Drawing.Color]::FromArgb(207, 34, 46)
+    Turuncu = [System.Drawing.Color]::FromArgb(188, 76, 0); Mavi = [System.Drawing.Color]::FromArgb(9, 105, 218); Mor = [System.Drawing.Color]::FromArgb(130, 80, 223)
+    LogZemin = [System.Drawing.Color]::FromArgb(24, 26, 31); LogYazi = [System.Drawing.Color]::FromArgb(208, 212, 220)
+}
+function New-TemaYazi([float]$Boy, [System.Drawing.FontStyle]$Stil = 'Regular') { return New-Object System.Drawing.Font('Segoe UI', $Boy, $Stil) }
 
-$ust = New-Object System.Windows.Forms.Label
-$ust.Text = "Kurmak istediklerini isaretle ve 'Secilenleri Kur'a bas. Kurulu olanlar atlanir; bagimliliklar otomatik secilir. Anahtar isteyenler icin pencere acilir."
-$ust.Dock = 'Top'; $ust.Height = 34; $ust.Padding = New-Object System.Windows.Forms.Padding(8, 8, 8, 0)
+$form = New-Object System.Windows.Forms.Form
+$form.Text = "Repo Kurulum $($Config.surum)"
+$form.Size = New-Object System.Drawing.Size(1120, 780)
+$form.MinimumSize = New-Object System.Drawing.Size(900, 600)
+$form.StartPosition = 'CenterScreen'
+$form.Font = New-TemaYazi 9.5
+$form.BackColor = $Tema.Zemin
+
+$ust = New-Object System.Windows.Forms.Panel
+$ust.Dock = 'Top'; $ust.Height = 68; $ust.BackColor = $Tema.Kart
+$ust.add_Paint({ param($s, $e) $k = New-Object System.Drawing.Pen($Tema.Cizgi); $e.Graphics.DrawLine($k, 0, $s.Height - 1, $s.Width, $s.Height - 1); $k.Dispose() })
+$ustBaslik = New-Object System.Windows.Forms.Label
+$ustBaslik.Text = 'Repo Kurulum'; $ustBaslik.Font = New-TemaYazi 15 'Bold'; $ustBaslik.ForeColor = $Tema.Yazi
+$ustBaslik.AutoSize = $true; $ustBaslik.Location = New-Object System.Drawing.Point(18, 10)
+$ustSurum = New-Object System.Windows.Forms.Label
+$ustSurum.Text = "surum $($Config.surum)"; $ustSurum.ForeColor = [System.Drawing.Color]::White; $ustSurum.BackColor = $Tema.Claude
+$ustSurum.Font = New-TemaYazi 8 'Bold'; $ustSurum.AutoSize = $true; $ustSurum.Padding = New-Object System.Windows.Forms.Padding(6, 2, 6, 2); $ustSurum.Location = New-Object System.Drawing.Point(160, 17)
+$ustAlt = New-Object System.Windows.Forms.Label
+$ustAlt.Text = "Kurmak istediklerini isaretle ve 'Secilenleri Kur'a bas. Kurulu olanlar atlanir, bagimliliklar otomatik secilir, anahtar isteyenler icin pencere acilir."
+$ustAlt.ForeColor = $Tema.Soluk; $ustAlt.AutoSize = $true; $ustAlt.Location = New-Object System.Drawing.Point(20, 42)
+$ust.Controls.AddRange(@($ustBaslik, $ustSurum, $ustAlt))
 
 $bant = New-Object System.Windows.Forms.Label
-$bant.Dock = 'Top'; $bant.Height = 30; $bant.TextAlign = 'MiddleLeft'; $bant.Visible = $false
-$bant.BackColor = [System.Drawing.Color]::FromArgb(255, 236, 153)
-$bant.ForeColor = [System.Drawing.Color]::FromArgb(90, 60, 0)
-$bant.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+$bant.Dock = 'Top'; $bant.Height = 34; $bant.TextAlign = 'MiddleLeft'; $bant.Visible = $false
+$bant.BackColor = [System.Drawing.Color]::FromArgb(255, 244, 214)
+$bant.ForeColor = [System.Drawing.Color]::FromArgb(122, 75, 0)
+$bant.Font = New-TemaYazi 9.5 'Bold'
+$bant.Padding = New-Object System.Windows.Forms.Padding(12, 0, 12, 0)
 $script:Bant = $bant
 
+$script:SatirBoyu = New-Object System.Windows.Forms.ImageList
+$script:SatirBoyu.ImageSize = New-Object System.Drawing.Size(1, 28)
 function New-Liste {
     $l = New-Object System.Windows.Forms.ListView
-    $l.View = 'Details'; $l.CheckBoxes = $true; $l.FullRowSelect = $true; $l.GridLines = $true
+    $l.View = 'Details'; $l.CheckBoxes = $true; $l.FullRowSelect = $true; $l.GridLines = $false
     $l.Dock = 'Fill'; $l.ShowItemToolTips = $true
+    $l.BorderStyle = 'None'; $l.BackColor = $Tema.Kart; $l.ForeColor = $Tema.Yazi; $l.Font = New-TemaYazi 9.5
+    $l.SmallImageList = $script:SatirBoyu; $l.HeaderStyle = 'Nonclickable'
     [void]$l.Columns.Add('Bilesen', 230)
     [void]$l.Columns.Add('Durum', 105)
     [void]$l.Columns.Add('Lisans', 110)
@@ -1036,15 +1064,15 @@ function Set-Durum([string]$Id, [string]$Durum) {
         if ($it.Tag -eq $Id) {
             $it.SubItems[1].Text = $Durum
             switch ($Durum) {
-                'Kurulu'  { $it.ForeColor = [System.Drawing.Color]::DarkGreen }
-                'Kuruldu' { $it.ForeColor = [System.Drawing.Color]::Green }
-                'Hata'    { $it.ForeColor = [System.Drawing.Color]::Red }
-                'Atlandi' { $it.ForeColor = [System.Drawing.Color]::DarkOrange }
-                'Guncelleme var' { $it.ForeColor = [System.Drawing.Color]::Blue }
-                'Guncellendi' { $it.ForeColor = [System.Drawing.Color]::Green }
-                'Yeni'    { $it.ForeColor = [System.Drawing.Color]::Purple }
-                'Giris gerekli' { $it.ForeColor = [System.Drawing.Color]::DarkOrange }
-                default   { $it.ForeColor = [System.Drawing.SystemColors]::WindowText }
+                'Kurulu'  { $it.ForeColor = $Tema.Yesil }
+                'Kuruldu' { $it.ForeColor = $Tema.Yesil }
+                'Hata'    { $it.ForeColor = $Tema.Kirmizi }
+                'Atlandi' { $it.ForeColor = $Tema.Turuncu }
+                'Guncelleme var' { $it.ForeColor = $Tema.Mavi }
+                'Guncellendi' { $it.ForeColor = $Tema.Yesil }
+                'Yeni'    { $it.ForeColor = $Tema.Mor }
+                'Giris gerekli' { $it.ForeColor = $Tema.Turuncu }
+                default   { $it.ForeColor = $Tema.Yazi }
             }
         }
     }
@@ -1095,44 +1123,55 @@ function Update-UstGrup {
 
 $log = New-Object System.Windows.Forms.TextBox
 $log.Multiline = $true; $log.ScrollBars = 'Vertical'; $log.ReadOnly = $true
-$log.Dock = 'Bottom'; $log.Height = 200
+$log.Dock = 'Bottom'; $log.Height = 170
 $log.Font = New-Object System.Drawing.Font('Consolas', 9)
-$log.BackColor = [System.Drawing.Color]::FromArgb(30, 30, 30)
-$log.ForeColor = [System.Drawing.Color]::Gainsboro
+$log.BackColor = $Tema.LogZemin
+$log.ForeColor = $Tema.LogYazi
+$log.BorderStyle = 'None'
 
 $progress = New-Object System.Windows.Forms.ProgressBar
-$progress.Dock = 'Bottom'; $progress.Height = 14
+$progress.Dock = 'Bottom'; $progress.Height = 6; $progress.Style = 'Continuous'
 
 $durum = New-Object System.Windows.Forms.Label
-$durum.Dock = 'Bottom'; $durum.Height = 22; $durum.TextAlign = 'MiddleLeft'
-$durum.Font = New-Object System.Drawing.Font('Consolas', 9, [System.Drawing.FontStyle]::Bold)
+$durum.Dock = 'Bottom'; $durum.Height = 28; $durum.TextAlign = 'MiddleLeft'
+$durum.Font = New-TemaYazi 9 'Bold'; $durum.ForeColor = $Tema.Soluk; $durum.BackColor = $Tema.Zemin
 $durum.Text = '  Hazir'
 
 $panel = New-Object System.Windows.Forms.FlowLayoutPanel
-$panel.Dock = 'Bottom'; $panel.Height = 84; $panel.Padding = New-Object System.Windows.Forms.Padding(6)
-$panel.AutoSize = $true; $panel.AutoSizeMode = 'GrowAndShrink'
+$panel.Dock = 'Bottom'; $panel.Height = 84; $panel.Padding = New-Object System.Windows.Forms.Padding(12, 10, 12, 6)
+$panel.AutoSize = $true; $panel.AutoSizeMode = 'GrowAndShrink'; $panel.BackColor = $Tema.Kart
+$panel.add_Paint({ param($s, $e) $k = New-Object System.Drawing.Pen($Tema.Cizgi); $e.Graphics.DrawLine($k, 0, 0, $s.Width, 0); $k.Dispose() })
 
-function New-Dugme([string]$Metin, [int]$Genislik = 140) {
+function Set-DugmeStili($d, [string]$Tur) {
+    $d.FlatStyle = 'Flat'; $d.Cursor = 'Hand'; $d.Font = New-TemaYazi 9.5
+    switch ($Tur) {
+        'ana' { $d.BackColor = $Tema.Claude; $d.ForeColor = [System.Drawing.Color]::White; $d.FlatAppearance.BorderSize = 0; $d.FlatAppearance.MouseOverBackColor = $Tema.ClaudeKoyu; $d.Font = New-TemaYazi 9.5 'Bold' }
+        'glm' { $d.BackColor = $Tema.Glm; $d.ForeColor = [System.Drawing.Color]::White; $d.FlatAppearance.BorderSize = 0; $d.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(29, 78, 216); $d.Font = New-TemaYazi 9.5 'Bold' }
+        default { $d.BackColor = $Tema.Kart; $d.ForeColor = $Tema.Yazi; $d.FlatAppearance.BorderColor = $Tema.Cizgi; $d.FlatAppearance.MouseOverBackColor = $Tema.Zemin }
+    }
+}
+function New-Dugme([string]$Metin, [int]$Genislik = 140, [string]$Tur = '') {
     $d = New-Object System.Windows.Forms.Button
-    $d.Text = $Metin; $d.Width = $Genislik; $d.Height = 30
+    $d.Text = $Metin; $d.Width = $Genislik; $d.Height = 34
+    $d.Margin = New-Object System.Windows.Forms.Padding(0, 0, 8, 8)
+    Set-DugmeStili $d $Tur
     [void]$panel.Controls.Add($d)
     return $d
 }
 
-$btnKur      = New-Dugme 'Secilenleri Kur' 150
-$btnKur.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+$btnKur      = New-Dugme 'Secilenleri Kur' 150 'ana'
 $btnYenile   = New-Dugme 'Durumu Yenile'
 $btnGuncel   = New-Dugme 'Guncellemeleri Kontrol Et' 170
 $btnVars     = New-Dugme 'Varsayilanlari Sec'
 $btnHic      = New-Dugme 'Secimi Temizle' 110
-$btnClaude   = New-Dugme "Claude'u Ac (yeni sekme)" 170
+$btnClaude   = New-Dugme "Claude'u Ac (yeni sekme)" 180 'ana'
 $btnGeri     = New-Dugme 'Son Pencereleri Ac' 170
 $btnLog      = New-Dugme 'Log Klasoru' 100
 $btnKural    = New-Dugme 'Kurallari Kopyala' 140
 $btnGithub   = New-Dugme 'GitHub Hesaplari' 130
 $btnAktar    = New-Dugme 'Anahtarlar / Google' 150
 $chkZorla    = New-Object System.Windows.Forms.CheckBox
-$chkZorla.Text = 'MCP kayitlarini yeniden ekle'; $chkZorla.Width = 200; $chkZorla.Height = 30
+$chkZorla.Text = 'MCP kayitlarini yeniden ekle'; $chkZorla.Width = 210; $chkZorla.Height = 34; $chkZorla.ForeColor = $Tema.Soluk
 [void]$panel.Controls.Add($chkZorla)
 
 $btnVars.add_Click({ foreach ($it in (Get-Ogeler)) { $it.Checked = [bool]$IdTablo[[string]$it.Tag].varsayilan } })
@@ -1197,7 +1236,7 @@ function Update-GeriSayi {
         $m = [regex]::Match($cikti, '(\d+)\s*$')
         if ($m.Success) { $n = [int]$m.Groups[1].Value }
     } catch { $n = 0 }
-    if ($n -gt 0) { $btnGeri.Text = "Son Pencereleri Ac ($n)"; $btnGeri.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold) }
+    if ($n -gt 0) { $btnGeri.Text = "Son Pencereleri Ac ($n)"; $btnGeri.Font = New-TemaYazi 9.5 'Bold' }
     else { $btnGeri.Text = 'Son Pencereleri Ac'; $btnGeri.Font = $btnLog.Font }
 }
 $btnGeri.add_Click({
@@ -1243,13 +1282,26 @@ $btnKur.add_Click({
 
 $sekmeler = New-Object System.Windows.Forms.TabControl
 $sekmeler.Dock = 'Fill'
+$sekmeler.DrawMode = 'OwnerDrawFixed'; $sekmeler.SizeMode = 'Fixed'
+$sekmeler.ItemSize = New-Object System.Drawing.Size(150, 36); $sekmeler.Font = New-TemaYazi 10 'Bold'
+$sekmeler.add_DrawItem({
+    param($s, $e)
+    $g = $e.Graphics; $r = $e.Bounds
+    $secili = ($e.Index -eq $s.SelectedIndex)
+    $zf = New-Object System.Drawing.SolidBrush($(if ($secili) { $Tema.Kart } else { $Tema.Zemin }))
+    $g.FillRectangle($zf, $r); $zf.Dispose()
+    $renk = if ($e.Index -eq 1) { $Tema.Glm } else { $Tema.Claude }
+    if ($secili) { $cf = New-Object System.Drawing.SolidBrush($renk); $g.FillRectangle($cf, $r.X, $r.Bottom - 3, $r.Width, 3); $cf.Dispose() }
+    $yr = if ($secili) { $Tema.Yazi } else { $Tema.Soluk }
+    [System.Windows.Forms.TextRenderer]::DrawText($g, $s.TabPages[$e.Index].Text.Trim(), $s.Font, $r, $yr, [System.Windows.Forms.TextFormatFlags]'HorizontalCenter, VerticalCenter')
+})
 $sayfaClaude = New-Object System.Windows.Forms.TabPage; $sayfaClaude.Text = '  Claude  '
 $sayfaGlm = New-Object System.Windows.Forms.TabPage; $sayfaGlm.Text = '  GLM  '
 $sayfaClaude.Controls.Add($lv)
 
 $glmPanel = New-Object System.Windows.Forms.FlowLayoutPanel
 $glmPanel.Dock = 'Top'; $glmPanel.Height = 44; $glmPanel.Padding = New-Object System.Windows.Forms.Padding(6, 8, 6, 0)
-$glmPanel.BackColor = [System.Drawing.Color]::FromArgb(232, 240, 254)
+$glmPanel.BackColor = $Tema.GlmAcik; $glmPanel.Height = 50
 function New-Etiket([string]$m) { $e = New-Object System.Windows.Forms.Label; $e.Text = $m; $e.AutoSize = $true; $e.Padding = New-Object System.Windows.Forms.Padding(0, 6, 0, 0); [void]$glmPanel.Controls.Add($e); return $e }
 [void](New-Etiket 'Model:')
 $cmbModel = New-Object System.Windows.Forms.ComboBox; $cmbModel.Width = 170; $cmbModel.DropDownStyle = 'DropDown'; [void]$glmPanel.Controls.Add($cmbModel)
@@ -1258,7 +1310,7 @@ $cmbEfor = New-Object System.Windows.Forms.ComboBox; $cmbEfor.Width = 90; $cmbEf
 [void]$cmbEfor.Items.AddRange(@('dusuk', 'orta', 'yuksek')); [void]$glmPanel.Controls.Add($cmbEfor)
 $btnGlmModel = New-Object System.Windows.Forms.Button; $btnGlmModel.Text = 'Modelleri Guncelle'; $btnGlmModel.Width = 130; $btnGlmModel.Height = 26; [void]$glmPanel.Controls.Add($btnGlmModel)
 $btnGlmAc = New-Object System.Windows.Forms.Button; $btnGlmAc.Text = "GLM'i Ac (GLM penceresi)"; $btnGlmAc.Width = 180; $btnGlmAc.Height = 26
-$btnGlmAc.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold); [void]$glmPanel.Controls.Add($btnGlmAc)
+Set-DugmeStili $btnGlmModel ''; Set-DugmeStili $btnGlmAc 'glm'; $btnGlmModel.Height = 30; $btnGlmAc.Height = 30; [void]$glmPanel.Controls.Add($btnGlmAc)
 $sayfaGlm.Controls.Add($lvGlm)
 $sayfaGlm.Controls.Add($glmPanel)
 [void]$sekmeler.TabPages.Add($sayfaClaude)
@@ -1343,6 +1395,12 @@ $form.add_Shown({
         foreach ($c in $panel.Controls) { $c.Enabled = $true }
     }
     if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') {
+        try {
+            for ($i = 0; $i -lt 10; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+            $bmp = New-Object System.Drawing.Bitmap($form.Width, $form.Height)
+            $form.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
+            $bmp.Save((Join-Path $LogDir 'arayuz.png'), [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+        } catch { }
         Write-Log ("ARAYUZ_OK - {0} satir listelendi (GLM: {1}, dugme: {2})" -f @(Get-Ogeler).Count, $script:ListeGlm.Items.Count, $btnGeri.Text) 'OK'
         $form.Close()
     }
