@@ -1,9 +1,10 @@
 # repokurulum
-param([string]$Disa, [string]$Ice, [string]$Goster)
+param([string]$Disa, [string]$Ice, [string]$Goster, [string]$GoogleBagla, [switch]$GoogleOtomatik, [switch]$GoogleKes)
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 $Tur = 200000
 $Yapilandirma = Join-Path $PSScriptRoot 'bilesenler.json'
+. (Join-Path $PSScriptRoot 'google.ps1')
 
 function Get-AnahtarAdlari {
     $adlar = New-Object System.Collections.Generic.List[string]
@@ -55,11 +56,8 @@ function Get-Rastgele([int]$n) {
     $r.GetBytes($b); $r.Dispose()
     return ,$b
 }
-function Export-Anahtarlar([string]$Dosya, [string]$Sifre) {
-    $ortam = [ordered]@{}
-    foreach ($ad in (Get-AnahtarAdlari)) { $v = Get-Deger $ad; if ($v) { $ortam[$ad] = $v } }
-    if ($ortam.Count -eq 0) { throw 'Bu bilgisayarda aktarilacak anahtar bulunamadi.' }
-    $icerik = [ordered]@{ repokurulum_aktarim = 1; tarih = (Get-Date).ToString('o'); ortam = $ortam }
+function New-Zarf([string]$Sifre, $Ortam) {
+    $icerik = [ordered]@{ repokurulum_aktarim = 1; tarih = (Get-Date).ToString('o'); ortam = $Ortam }
     $acik = $Utf8.GetBytes(($icerik | ConvertTo-Json -Depth 5 -Compress))
     $tuz = Get-Rastgele 16; $nonce = Get-Rastgele 16
     $k = Get-Turetilmis $Sifre $tuz
@@ -71,11 +69,10 @@ function Export-Anahtarlar([string]$Dosya, [string]$Sifre) {
         tuz = [Convert]::ToBase64String($tuz); nonce = [Convert]::ToBase64String($nonce)
         veri = [Convert]::ToBase64String($sifreli); imza = [Convert]::ToBase64String($imza)
     }
-    [IO.File]::WriteAllText($Dosya, ($zarf | ConvertTo-Json), $Utf8)
-    return @($ortam.Keys)
+    return ($zarf | ConvertTo-Json)
 }
-function Read-Anahtarlar([string]$Dosya, [string]$Sifre) {
-    $z = [IO.File]::ReadAllText($Dosya, $Utf8) | ConvertFrom-Json
+function Read-Zarf([string]$Json, [string]$Sifre) {
+    $z = $Json | ConvertFrom-Json
     if ($z.bicim -ne 'repokurulum-anahtar-1') { throw 'Bu dosya bir Repo Kurulum anahtar dosyasi degil.' }
     $tuz = [Convert]::FromBase64String($z.tuz); $nonce = [Convert]::FromBase64String($z.nonce)
     $sifreli = [Convert]::FromBase64String($z.veri); $imza = [Convert]::FromBase64String($z.imza)
@@ -89,14 +86,18 @@ function Read-Anahtarlar([string]$Dosya, [string]$Sifre) {
     $acik = Invoke-Akis $kSif $nonce $sifreli
     return ($Utf8.GetString($acik) | ConvertFrom-Json)
 }
-function Import-Anahtarlar([string]$Dosya, [string]$Sifre) {
-    $icerik = Read-Anahtarlar $Dosya $Sifre
+function Get-YerelOrtam {
+    $ortam = [ordered]@{}
+    foreach ($ad in (Get-AnahtarAdlari)) { $v = Get-Deger $ad; if ($v) { $ortam[$ad] = $v } }
+    return $ortam
+}
+function Set-Ortam($Degerler) {
     $adlar = @()
-    foreach ($p in $icerik.ortam.PSObject.Properties) {
-        if ($p.Name -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') { continue }
-        [Environment]::SetEnvironmentVariable($p.Name, [string]$p.Value, 'User')
-        Set-Item -Path ('Env:' + $p.Name) -Value ([string]$p.Value)
-        $adlar += $p.Name
+    foreach ($ad in @($Degerler.Keys)) {
+        if ($ad -notmatch '^[A-Za-z_][A-Za-z0-9_]*$' -or -not $Degerler[$ad]) { continue }
+        [Environment]::SetEnvironmentVariable($ad, [string]$Degerler[$ad], 'User')
+        Set-Item -Path ('Env:' + $ad) -Value ([string]$Degerler[$ad])
+        $adlar += $ad
     }
     $gb = Join-Path $env:USERPROFILE '.claude\repokurulum-github.ps1'
     if ((Test-Path -LiteralPath $gb) -and ($adlar -match '^GITHUB_PAT_')) {
@@ -104,17 +105,124 @@ function Import-Anahtarlar([string]$Dosya, [string]$Sifre) {
     }
     return $adlar
 }
-
-if ($Goster) {
+function ConvertTo-Tablo($Nesne) {
+    $t = [ordered]@{}
+    if ($Nesne) { foreach ($p in $Nesne.PSObject.Properties) { $t[$p.Name] = [string]$p.Value } }
+    return $t
+}
+function Get-Ozet($Tablo) {
+    $metin = (@($Tablo.Keys) | Sort-Object | ForEach-Object { $_ + '=' + $Tablo[$_] }) -join "`n"
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $o = [BitConverter]::ToString($sha.ComputeHash($Utf8.GetBytes($metin)))
+    $sha.Dispose()
+    return $o
+}
+function Export-Anahtarlar([string]$Dosya, [string]$Sifre) {
+    $ortam = Get-YerelOrtam
+    if ($ortam.Count -eq 0) { throw 'Bu bilgisayarda aktarilacak anahtar bulunamadi.' }
+    [IO.File]::WriteAllText($Dosya, (New-Zarf $Sifre $ortam), $Utf8)
+    return @($ortam.Keys)
+}
+function Read-Anahtarlar([string]$Dosya, [string]$Sifre) { return (Read-Zarf ([IO.File]::ReadAllText($Dosya, $Utf8)) $Sifre) }
+function Import-Anahtarlar([string]$Dosya, [string]$Sifre) {
+    $icerik = Read-Anahtarlar $Dosya $Sifre
+    return (Set-Ortam (ConvertTo-Tablo $icerik.ortam))
+}
+function Sync-Google {
+    $d = Read-GoogleDurum
+    if (-not $d -or -not $d.yenileme) { return $null }
+    $erisim = Get-GoogleErisim (Unprotect-Yerel $d.yenileme)
+    $sifre = Unprotect-Yerel $d.sifre
+    $dosya = Find-DriveDosya $erisim
+    $uzak = [ordered]@{}
+    $alinan = @()
+    if ($dosya) {
+        $uzak = ConvertTo-Tablo (Read-Zarf (Get-DriveIcerik $erisim $dosya.id) $sifre).ortam
+        if ([string]$dosya.modifiedTime -ne [string]$d.son_esitleme) {
+            $degisen = [ordered]@{}
+            foreach ($k in @($uzak.Keys)) { if ((Get-Deger $k) -cne $uzak[$k]) { $degisen[$k] = $uzak[$k] } }
+            if ($degisen.Count -gt 0) { $alinan = @(Set-Ortam $degisen) }
+        }
+    }
+    $birlesik = [ordered]@{}
+    foreach ($k in @($uzak.Keys)) { $birlesik[$k] = $uzak[$k] }
+    $yerel = Get-YerelOrtam
+    foreach ($k in @($yerel.Keys)) { $birlesik[$k] = [string]$yerel[$k] }
+    $gonderildi = $false
+    $son = if ($dosya) { [string]$dosya.modifiedTime } else { '' }
+    if ($birlesik.Count -gt 0 -and (-not $dosya -or (Get-Ozet $birlesik) -ne (Get-Ozet $uzak))) {
+        $r = Send-DriveIcerik $erisim $(if ($dosya) { $dosya.id } else { '' }) (New-Zarf $sifre $birlesik)
+        $son = [string]$r.modifiedTime
+        $gonderildi = $true
+    }
+    $d.son_esitleme = $son
+    Save-GoogleDurum $d
+    return [pscustomobject]@{ Eposta = [string]$d.eposta; Alinan = $alinan; Gonderildi = $gonderildi; Sayi = $birlesik.Count }
+}
+function Connect-GoogleHesap([string]$Eposta, [scriptblock]$SifreIste) {
+    $o = Connect-Google $Eposta
+    $erisim = $o.Erisim
+    $dosya = Find-DriveDosya $erisim
+    $alinan = @()
+    $son = ''
+    if ($dosya) {
+        $json = Get-DriveIcerik $erisim $dosya.id
+        $icerik = $null
+        while ($true) {
+            $s = & $SifreIste $false
+            if (-not $s) { throw 'Sifre girilmedi; Google baglantisi kaydedilmedi.' }
+            if ($s -eq '::YENI::') { break }
+            try { $icerik = Read-Zarf $json $s; break } catch { if ($env:REPOKURULUM_AKTAR_SIFRE -or $_.Exception.Message -notmatch 'Sifre yanlis') { throw }; $script:SifreHatasi = $true }
+        }
+        if ($icerik) {
+            $alinan = @(Set-Ortam (ConvertTo-Tablo $icerik.ortam))
+            $son = [string]$dosya.modifiedTime
+        } else {
+            $s = & $SifreIste $true
+            if (-not $s) { throw 'Sifre girilmedi; Google baglantisi kaydedilmedi.' }
+            $yerel = Get-YerelOrtam
+            if ($yerel.Count -eq 0) { throw 'Bu bilgisayarda anahtar yok; yeni yedek olusturulamadi.' }
+            $son = [string](Send-DriveIcerik $erisim $dosya.id (New-Zarf $s $yerel)).modifiedTime
+        }
+    } else {
+        $s = & $SifreIste $true
+        if (-not $s) { throw 'Sifre girilmedi; Google baglantisi kaydedilmedi.' }
+    }
+    $adres = if ($o.Eposta) { $o.Eposta } else { $Eposta }
+    Save-GoogleDurum ([pscustomobject]@{ eposta = $adres; yenileme = (Protect-Yerel $o.Yenileme); sifre = (Protect-Yerel $s); son_esitleme = $son })
+    $e = Sync-Google
+    return [pscustomobject]@{ Eposta = $adres; Alinan = $alinan; Gonderildi = $e.Gonderildi; Sayi = $e.Sayi; VardiYedek = [bool]$dosya }
+}
+function Get-SifreOrtamdan([bool]$Tekrar) {
     $s = $env:REPOKURULUM_AKTAR_SIFRE
     if (-not $s) { $g = Read-Host 'Sifre' -AsSecureString; $s = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($g)) }
+    return $s
+}
+
+if ($GoogleOtomatik) {
+    try {
+        $e = Sync-Google
+        if (-not $e) { 'GOOGLE: bagli degil'; exit 0 }
+        'GOOGLE ESITLENDI: {0} | alinan: {1} | gonderildi: {2} | toplam: {3}' -f $e.Eposta, $(if ($e.Alinan) { $e.Alinan -join ', ' } else { 'yok' }), $e.Gonderildi, $e.Sayi
+        exit 0
+    } catch { 'GOOGLE HATA: ' + $_.Exception.Message; exit 1 }
+}
+if ($GoogleBagla) {
+    try {
+        $r = Connect-GoogleHesap $GoogleBagla { param($t) Get-SifreOrtamdan $t }
+        'GOOGLE BAGLANDI: {0} | yuklenen: {1} | yedek: {2} anahtar' -f $r.Eposta, $(if ($r.Alinan) { $r.Alinan -join ', ' } else { 'yok' }), $r.Sayi
+        exit 0
+    } catch { 'GOOGLE HATA: ' + $_.Exception.Message; exit 1 }
+}
+if ($GoogleKes) { Remove-Item -LiteralPath $GoogleDurumYolu -Force -ErrorAction SilentlyContinue; 'GOOGLE: baglanti kaldirildi'; exit 0 }
+if ($Goster) {
+    $s = Get-SifreOrtamdan $false
     try { $i = Read-Anahtarlar $Goster $s } catch { 'HATA: ' + $_.Exception.Message; exit 1 }
     foreach ($p in $i.ortam.PSObject.Properties) { '{0} ({1} karakter)' -f $p.Name, ([string]$p.Value).Length }
     exit 0
 }
 if ($Disa -or $Ice) {
-    $s = $env:REPOKURULUM_AKTAR_SIFRE
-    if (-not $s) { $g = Read-Host 'Sifre' -AsSecureString; $s = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($g)) }
+    $s = Get-SifreOrtamdan $false
     try {
         if ($Disa) { $a = Export-Anahtarlar $Disa $s; 'DISA AKTARILDI: ' + ($a -join ', ') }
         else { $a = Import-Anahtarlar $Ice $s; 'ICE AKTARILDI: ' + ($a -join ', ') }
@@ -124,68 +232,163 @@ if ($Disa -or $Ice) {
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
-function Read-Sifre([string]$Baslik, [bool]$Tekrar) {
+$script:UiPompa = { [System.Windows.Forms.Application]::DoEvents() }
+$Renk = @{
+    Zemin = [System.Drawing.Color]::FromArgb(246, 247, 249); Kart = [System.Drawing.Color]::White
+    Vurgu = [System.Drawing.Color]::FromArgb(217, 119, 87); VurguKoyu = [System.Drawing.Color]::FromArgb(191, 98, 68)
+    Yazi = [System.Drawing.Color]::FromArgb(31, 35, 40); Soluk = [System.Drawing.Color]::FromArgb(101, 109, 118)
+    Cizgi = [System.Drawing.Color]::FromArgb(222, 226, 231); Yesil = [System.Drawing.Color]::FromArgb(26, 127, 55)
+}
+function New-Yazi([float]$Boy, [System.Drawing.FontStyle]$Stil = 'Regular') { return New-Object System.Drawing.Font('Segoe UI', $Boy, $Stil) }
+function New-Dugme2([string]$Metin, [int]$X, [int]$Y, [int]$G, [bool]$Ana) {
+    $d = New-Object System.Windows.Forms.Button
+    $d.Text = $Metin; $d.SetBounds($X, $Y, $G, 34); $d.FlatStyle = 'Flat'; $d.Cursor = 'Hand'; $d.Font = New-Yazi 9.5
+    if ($Ana) { $d.BackColor = $Renk.Vurgu; $d.ForeColor = [System.Drawing.Color]::White; $d.FlatAppearance.BorderSize = 0; $d.FlatAppearance.MouseOverBackColor = $Renk.VurguKoyu }
+    else { $d.BackColor = $Renk.Kart; $d.ForeColor = $Renk.Yazi; $d.FlatAppearance.BorderColor = $Renk.Cizgi; $d.FlatAppearance.MouseOverBackColor = $Renk.Zemin }
+    return $d
+}
+function New-Kart([string]$Baslik, [int]$Y, [int]$H) {
+    $p = New-Object System.Windows.Forms.Panel
+    $p.SetBounds(16, $Y, 568, $H); $p.BackColor = $Renk.Kart
+    $p.add_Paint({ param($s, $e) $k = New-Object System.Drawing.Pen($Renk.Cizgi); $e.Graphics.DrawRectangle($k, 0, 0, $s.Width - 1, $s.Height - 1); $k.Dispose() })
+    $l = New-Object System.Windows.Forms.Label; $l.Text = $Baslik; $l.Font = New-Yazi 11 'Bold'; $l.ForeColor = $Renk.Yazi; $l.SetBounds(16, 12, 530, 24)
+    $p.Controls.Add($l)
+    return $p
+}
+function Read-Sifre([string]$Baslik, [bool]$Tekrar, [string]$Uyari, [bool]$Unuttum = $false) {
     $f = New-Object System.Windows.Forms.Form
-    $f.Text = $Baslik; $f.Size = New-Object System.Drawing.Size(420, $(if ($Tekrar) { 210 } else { 160 }))
+    $f.Text = $Baslik; $f.ClientSize = New-Object System.Drawing.Size(400, $(if ($Tekrar) { 196 } else { 140 }))
     $f.StartPosition = 'CenterScreen'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false; $f.TopMost = $true
-    $f.Font = New-Object System.Drawing.Font('Segoe UI', 9)
-    $l1 = New-Object System.Windows.Forms.Label; $l1.Text = 'Sifre (en az 8 karakter):'; $l1.SetBounds(12, 14, 380, 20)
-    $t1 = New-Object System.Windows.Forms.TextBox; $t1.UseSystemPasswordChar = $true; $t1.SetBounds(12, 36, 380, 24)
+    $f.Font = New-Yazi 9.5; $f.BackColor = $Renk.Kart
+    $l1 = New-Object System.Windows.Forms.Label; $l1.Text = $(if ($Uyari) { $Uyari } else { 'Sifre (en az 8 karakter):' }); $l1.SetBounds(16, 14, 368, 20)
+    if ($Uyari) { $l1.ForeColor = [System.Drawing.Color]::FromArgb(207, 34, 46) }
+    $t1 = New-Object System.Windows.Forms.TextBox; $t1.UseSystemPasswordChar = $true; $t1.SetBounds(16, 38, 368, 26)
     $f.Controls.AddRange(@($l1, $t1))
-    $y = 72
-    $t2 = $null
+    $y = 84; $t2 = $null
     if ($Tekrar) {
-        $l2 = New-Object System.Windows.Forms.Label; $l2.Text = 'Sifre (tekrar):'; $l2.SetBounds(12, 68, 380, 20)
-        $t2 = New-Object System.Windows.Forms.TextBox; $t2.UseSystemPasswordChar = $true; $t2.SetBounds(12, 90, 380, 24)
-        $f.Controls.AddRange(@($l2, $t2)); $y = 126
+        $l2 = New-Object System.Windows.Forms.Label; $l2.Text = 'Sifre (tekrar):'; $l2.SetBounds(16, 74, 368, 20)
+        $t2 = New-Object System.Windows.Forms.TextBox; $t2.UseSystemPasswordChar = $true; $t2.SetBounds(16, 98, 368, 26)
+        $f.Controls.AddRange(@($l2, $t2)); $y = 142
     }
-    $ok = New-Object System.Windows.Forms.Button; $ok.Text = 'Tamam'; $ok.DialogResult = 'OK'; $ok.SetBounds(216, $y, 85, 28)
-    $ip = New-Object System.Windows.Forms.Button; $ip.Text = 'Vazgec'; $ip.DialogResult = 'Cancel'; $ip.SetBounds(307, $y, 85, 28)
+    $ok = New-Dugme2 'Tamam' 196 $y 90 $true; $ok.DialogResult = 'OK'
+    $ip = New-Dugme2 'Vazgec' 294 $y 90 $false; $ip.DialogResult = 'Cancel'
     $f.Controls.AddRange(@($ok, $ip)); $f.AcceptButton = $ok; $f.CancelButton = $ip
+    if ($Unuttum) {
+        $un = New-Object System.Windows.Forms.LinkLabel; $un.Text = 'Sifremi unuttum'; $un.SetBounds(16, $y + 8, 170, 20)
+        $un.add_LinkClicked({ $f.DialogResult = 'Retry'; $f.Close() })
+        $f.Controls.Add($un)
+    }
     while ($true) {
-        if ($f.ShowDialog() -ne 'OK') { $f.Dispose(); return $null }
+        $c = $f.ShowDialog()
+        if ($c -eq 'Retry') {
+            $f.Dispose()
+            $m = "Google'daki yedek, BU bilgisayardaki anahtarlarla ve yeni bir sifreyle degistirilecek. Diger bilgisayarlarda bu yedege eklenmis ama burada olmayan anahtarlar kaybolur.`r`n`r`nDevam edilsin mi?"
+            if ([System.Windows.Forms.MessageBox]::Show($m, 'Sifremi unuttum', 'YesNo', 'Warning') -eq 'Yes') { return '::YENI::' }
+            return $null
+        }
+        if ($c -ne 'OK') { $f.Dispose(); return $null }
         $s = $t1.Text
-        if ($s.Length -lt 8) { [System.Windows.Forms.MessageBox]::Show('Sifre en az 8 karakter olmali.', 'Anahtar aktarma') | Out-Null; continue }
-        if ($Tekrar -and $s -cne $t2.Text) { [System.Windows.Forms.MessageBox]::Show('Iki sifre ayni degil.', 'Anahtar aktarma') | Out-Null; continue }
+        if ($s.Length -lt 8) { [System.Windows.Forms.MessageBox]::Show('Sifre en az 8 karakter olmali.', 'Anahtarlar') | Out-Null; continue }
+        if ($Tekrar -and $s -cne $t2.Text) { [System.Windows.Forms.MessageBox]::Show('Iki sifre ayni degil.', 'Anahtarlar') | Out-Null; continue }
         $f.Dispose(); return $s
     }
 }
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = 'Anahtarlari baska bilgisayara aktar'
-$form.Size = New-Object System.Drawing.Size(560, 330)
-$form.StartPosition = 'CenterScreen'; $form.FormBorderStyle = 'FixedDialog'; $form.MaximizeBox = $false; $form.TopMost = $true
-$form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
-$bilgi = New-Object System.Windows.Forms.Label
-$bilgi.Text = "Eski bilgisayarda: 'Disa aktar' ile API anahtarlarini ve GitHub hesaplarini sifreli tek bir dosyaya kaydet.`r`nYeni bilgisayarda: 'Ice aktar' ile o dosyayi ve ayni sifreyi ver; anahtarlar kendiliginden tanimlanir, kurulum bir daha sormaz.`r`n`r`nDosya senin sifrenle sifrelenir; sifre olmadan acilamaz. Aktardiktan sonra dosyayi sil, kimseyle paylasma. Mac'teki Repo Kurulum da ayni dosyayi okur."
-$bilgi.SetBounds(14, 12, 520, 110)
-$bDisa = New-Object System.Windows.Forms.Button; $bDisa.Text = 'Disa aktar (bu bilgisayardan)'; $bDisa.SetBounds(14, 130, 250, 36)
-$bIce = New-Object System.Windows.Forms.Button; $bIce.Text = 'Ice aktar (dosyadan)'; $bIce.SetBounds(282, 130, 250, 36)
-$durum = New-Object System.Windows.Forms.TextBox; $durum.Multiline = $true; $durum.ReadOnly = $true; $durum.ScrollBars = 'Vertical'; $durum.SetBounds(14, 176, 518, 100)
+$form.Text = 'Anahtarlar ve Google hesabi'
+$form.ClientSize = New-Object System.Drawing.Size(600, 560)
+$form.StartPosition = 'CenterScreen'; $form.FormBorderStyle = 'FixedSingle'; $form.MaximizeBox = $false; $form.TopMost = $true
+$form.Font = New-Yazi 9.5; $form.BackColor = $Renk.Zemin
+$baslik = New-Object System.Windows.Forms.Label; $baslik.Text = 'Anahtarlarin her bilgisayarda hazir olsun'; $baslik.Font = New-Yazi 14 'Bold'; $baslik.ForeColor = $Renk.Yazi; $baslik.SetBounds(16, 14, 568, 30)
+$alt = New-Object System.Windows.Forms.Label; $alt.Text = 'API anahtarlari ve GitHub hesaplari senin sifrenle sifrelenir; sifre olmadan kimse acamaz.'; $alt.ForeColor = $Renk.Soluk; $alt.SetBounds(16, 46, 568, 20)
+
+$kG = New-Kart 'Google hesabi ile otomatik esitleme' 76 220
+$gDurum = New-Object System.Windows.Forms.Label; $gDurum.SetBounds(16, 40, 536, 40); $gDurum.ForeColor = $Renk.Soluk
+$gEtiket = New-Object System.Windows.Forms.Label; $gEtiket.Text = 'Gmail adresi:'; $gEtiket.SetBounds(16, 88, 100, 22); $gEtiket.ForeColor = $Renk.Yazi
+$gPosta = New-Object System.Windows.Forms.TextBox; $gPosta.SetBounds(118, 86, 434, 26)
+$bBagla = New-Dugme2 'Google ile baglan' 16 124 170 $true
+$bEsitle = New-Dugme2 'Simdi esitle' 194 124 130 $false
+$bKes = New-Dugme2 'Baglantiyi kes' 332 124 130 $false
+$gNot = New-Object System.Windows.Forms.Label; $gNot.SetBounds(16, 168, 536, 44); $gNot.ForeColor = $Renk.Soluk
+$gNot.Text = "Baglaninca anahtarlar Google Drive'inin gizli uygulama klasorune yedeklenir. Yeni bilgisayarda ayni Gmail ile baglan ve sifreni gir: hepsi yuklenir. Sonra her acilista kendiliginden esitlenir."
+$kG.Controls.AddRange(@($gDurum, $gEtiket, $gPosta, $bBagla, $bEsitle, $bKes, $gNot))
+
+$kD = New-Kart 'Dosya ile aktarma (internetsiz)' 308 112
+$bDisa = New-Dugme2 'Disa aktar (bu bilgisayardan)' 16 46 260 $false
+$bIce = New-Dugme2 'Ice aktar (dosyadan)' 292 46 260 $false
+$kD.Controls.AddRange(@($bDisa, $bIce))
+
+$sonuc = New-Object System.Windows.Forms.TextBox; $sonuc.Multiline = $true; $sonuc.ReadOnly = $true; $sonuc.ScrollBars = 'Vertical'
+$sonuc.SetBounds(16, 432, 568, 112); $sonuc.BackColor = $Renk.Kart; $sonuc.BorderStyle = 'FixedSingle'
+$form.Controls.AddRange(@($baslik, $alt, $kG, $kD, $sonuc))
+
+function Update-GoogleDurum {
+    $d = Read-GoogleDurum
+    if (-not (Get-GoogleIstemci)) {
+        $gDurum.Text = "Google baglantisi bu kurulumda henuz ayarlanmamis (bir kez yapilir; docs\GOOGLE-KURULUM.md). Dosya ile aktarmayi kullanabilirsin."
+        $gDurum.ForeColor = $Renk.Soluk; foreach ($c in $bBagla, $bEsitle, $bKes, $gPosta) { $c.Enabled = $false }
+    } elseif ($d -and $d.yenileme) {
+        $gDurum.Text = "Bagli: $($d.eposta)`r`nAnahtarlar bu hesapla her acilista esitlenir."
+        $gDurum.ForeColor = $Renk.Yesil; $gPosta.Text = [string]$d.eposta
+        $bEsitle.Enabled = $true; $bKes.Enabled = $true; $bBagla.Text = 'Baska hesapla baglan'
+    } else {
+        $gDurum.Text = 'Bagli degil. Gmail adresini yaz ve baglan.'
+        $gDurum.ForeColor = $Renk.Soluk; $bEsitle.Enabled = $false; $bKes.Enabled = $false; $bBagla.Text = 'Google ile baglan'
+    }
+}
+function Invoke-Mesgul([scriptblock]$Is) {
+    $form.UseWaitCursor = $true
+    foreach ($c in $bBagla, $bEsitle, $bKes, $bDisa, $bIce) { $c.Enabled = $false }
+    [System.Windows.Forms.Application]::DoEvents()
+    try { & $Is } catch { $sonuc.Text = 'HATA: ' + $_.Exception.Message }
+    $form.UseWaitCursor = $false
+    $bDisa.Enabled = $true; $bIce.Enabled = $true; $bBagla.Enabled = $true
+    Update-GoogleDurum
+}
+$bBagla.add_Click({
+    Invoke-Mesgul {
+        $script:SifreHatasi = $false
+        $sonuc.Text = 'Tarayicida Google giris sayfasi acildi. Hesabini sec ve izin ver; bu pencere bekliyor...'
+        $r = Connect-GoogleHesap $gPosta.Text.Trim() {
+            param($Yeni)
+            if ($Yeni) { return (Read-Sifre 'Google yedegi icin sifre belirle' $true '') }
+            $u = if ($script:SifreHatasi) { 'Sifre yanlis. Google yedeginin sifresini tekrar gir:' } else { "Bu Google hesabinda yedek var. Yedegin sifresi:" }
+            return (Read-Sifre 'Google yedeginin sifresi' $false $u $true)
+        }
+        if ($r.VardiYedek) { $sonuc.Text = "Baglandi: $($r.Eposta)`r`nYuklenen anahtarlar: $(if ($r.Alinan) { $r.Alinan -join ', ' } else { 'degisiklik yok' })`r`nRepo Kurulum'da 'Durumu Yenile'ye bas; artik anahtar sorulmaz." }
+        else { $sonuc.Text = "Baglandi: $($r.Eposta)`r`nBu bilgisayardaki $($r.Sayi) anahtar Google'a sifreli olarak yedeklendi.`r`nDiger bilgisayarda ayni Gmail ile baglanip ayni sifreyi gir." }
+    }
+})
+$bEsitle.add_Click({
+    Invoke-Mesgul {
+        $e = Sync-Google
+        $sonuc.Text = "Esitlendi: $($e.Eposta)`r`nAlinan: $(if ($e.Alinan) { $e.Alinan -join ', ' } else { 'yok' })`r`nGoogle'a gonderildi: $(if ($e.Gonderildi) { 'evet' } else { 'gerek yoktu' })  (toplam $($e.Sayi) anahtar)"
+    }
+})
+$bKes.add_Click({
+    if ([System.Windows.Forms.MessageBox]::Show("Bu bilgisayarin Google baglantisi kaldirilsin mi?`r`nAnahtarlar bu bilgisayarda kalir; Google'daki yedek silinmez.", 'Anahtarlar', 'YesNo') -ne 'Yes') { return }
+    Remove-Item -LiteralPath $GoogleDurumYolu -Force -ErrorAction SilentlyContinue
+    $sonuc.Text = 'Google baglantisi kaldirildi.'
+    Update-GoogleDurum
+})
 $bDisa.add_Click({
     $kd = New-Object System.Windows.Forms.SaveFileDialog
     $kd.Filter = 'Repo Kurulum anahtar dosyasi (*.rka)|*.rka'; $kd.FileName = 'repokurulum-anahtarlar.rka'
     $kd.InitialDirectory = [Environment]::GetFolderPath('Desktop')
     if ($kd.ShowDialog() -ne 'OK') { return }
-    $s = Read-Sifre 'Dosya sifresi belirle' $true
+    $s = Read-Sifre 'Dosya sifresi belirle' $true ''
     if (-not $s) { return }
-    $form.UseWaitCursor = $true; [System.Windows.Forms.Application]::DoEvents()
-    try { $a = Export-Anahtarlar $kd.FileName $s; $durum.Text = "Kaydedildi: $($kd.FileName)`r`n$($a.Count) anahtar: $($a -join ', ')`r`nBu dosyayi yeni bilgisayara (USB, e-posta ile kendine) tasi ve orada 'Ice aktar' de." }
-    catch { $durum.Text = 'HATA: ' + $_.Exception.Message }
-    $form.UseWaitCursor = $false
+    Invoke-Mesgul { $a = Export-Anahtarlar $kd.FileName $s; $sonuc.Text = "Kaydedildi: $($kd.FileName)`r`n$($a.Count) anahtar: $($a -join ', ')`r`nDosyayi yeni bilgisayara tasi ve orada 'Ice aktar' de; sonra sil." }
 })
 $bIce.add_Click({
     $ad = New-Object System.Windows.Forms.OpenFileDialog
     $ad.Filter = 'Repo Kurulum anahtar dosyasi (*.rka)|*.rka|Tum dosyalar|*.*'
     $ad.InitialDirectory = [Environment]::GetFolderPath('Desktop')
     if ($ad.ShowDialog() -ne 'OK') { return }
-    $s = Read-Sifre 'Dosya sifresi' $false
+    $s = Read-Sifre 'Dosya sifresi' $false ''
     if (-not $s) { return }
-    $form.UseWaitCursor = $true; [System.Windows.Forms.Application]::DoEvents()
-    try { $a = Import-Anahtarlar $ad.FileName $s; $durum.Text = "$($a.Count) anahtar tanimlandi: $($a -join ', ')`r`nSimdi Repo Kurulum'da 'Durumu Yenile'ye bas, bilesenleri sec ve 'Secilenleri Kur'a bas; anahtar sorulmaz. Acik Claude pencerelerini yeniden ac.`r`nDosyayi artik silebilirsin." }
-    catch { $durum.Text = 'HATA: ' + $_.Exception.Message }
-    $form.UseWaitCursor = $false
+    Invoke-Mesgul { $a = Import-Anahtarlar $ad.FileName $s; $sonuc.Text = "$($a.Count) anahtar tanimlandi: $($a -join ', ')`r`nRepo Kurulum'da 'Durumu Yenile'ye bas; anahtar sorulmaz. Dosyayi artik silebilirsin." }
 })
-$form.Controls.AddRange(@($bilgi, $bDisa, $bIce, $durum))
+Update-GoogleDurum
 if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') { $form.add_Shown({ [Console]::WriteLine('AKTAR_ARAYUZ_OK'); $form.Close() }) }
 [void]$form.ShowDialog()

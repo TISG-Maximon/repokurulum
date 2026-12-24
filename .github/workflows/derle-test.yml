@@ -565,6 +565,62 @@ jobs:
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
           Write-Host 'OK'
 
+      - name: Google esitleme (sahte Google sunucusu ile baglan, yukle, otomatik esitle)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $ak = "$PWD\installer\aktar.ps1"
+          $sunucu = Start-Process python -ArgumentList "$PWD\tests\google_sahte.py", '8765' -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          $ist = Join-Path $env:RUNNER_TEMP 'google-istemci.json'
+          [IO.File]::WriteAllText($ist, '{"installed":{"client_id":"test.apps.googleusercontent.com","client_secret":"test-gizli"}}')
+          $env:REPOKURULUM_GOOGLE_TEST_URL = 'http://127.0.0.1:8765'; $env:REPOKURULUM_GOOGLE_ISTEMCI = $ist; $env:REPOKURULUM_GOOGLE_TARAYICI = 'yok'; $env:REPOKURULUM_AKTAR_SIFRE = 'google-sifre-12'
+          $gd = "$env:LOCALAPPDATA\RepoKurulum\google.json"; Remove-Item $gd -ErrorAction SilentlyContinue
+          $adlar = 'GEMINI_API_KEY', 'ZAI_API_KEY'
+          $once = @{}; foreach ($k in $adlar) { $once[$k] = [Environment]::GetEnvironmentVariable($k, 'User') }
+          [Environment]::SetEnvironmentVariable('GEMINI_API_KEY', 'pc1-gemini-AAA', 'User'); [Environment]::SetEnvironmentVariable('ZAI_API_KEY', $null, 'User')
+          function Invoke-Bagla {
+            $o = Join-Path $env:RUNNER_TEMP ('g' + [guid]::NewGuid().ToString('N') + '.txt')
+            $p = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ak`"", '-GoogleBagla', 'deneme@gmail.com' -RedirectStandardOutput $o -PassThru -WindowStyle Hidden
+            $url = $null
+            for ($i = 0; $i -lt 100 -and -not $url; $i++) { Start-Sleep -Milliseconds 300; if (Test-Path $o) { $m = Select-String -Path $o -Pattern 'GOOGLE_YETKI_URL (\S+)'; if ($m) { $url = $m.Matches[0].Groups[1].Value } } }
+            if (-not $url) { return 'URL yazilmadi' }
+            $q = @{}; foreach ($kv in ([Uri]$url).Query.TrimStart('?').Split('&')) { $a = $kv.Split('=', 2); $q[$a[0]] = [Uri]::UnescapeDataString($a[1]) }
+            if ($q['code_challenge_method'] -ne 'S256' -or $q['scope'] -notmatch 'drive\.appdata' -or $q['redirect_uri'] -notmatch '^http://127\.0\.0\.1:\d+$') { return 'yetki adresi hatali' }
+            [void](Invoke-WebRequest -UseBasicParsing ($q['redirect_uri'] + '/?code=sahte-kod&state=' + [Uri]::EscapeDataString($q['state'])))
+            [void]$p.WaitForExit(60000)
+            return (Get-Content $o -Raw)
+          }
+          $hata = @()
+          $c = Invoke-Bagla; Write-Host $c
+          if ($c -notmatch 'GOOGLE BAGLANDI: deneme@gmail.com') { $hata += 'ilk baglanti olmadi' }
+          $durum = Invoke-RestMethod 'http://127.0.0.1:8765/durum'
+          $dosya = @($durum.PSObject.Properties)[0].Value
+          if (-not $dosya -or $dosya.name -ne 'repokurulum-anahtarlar.rka' -or @($dosya.parents) -notcontains 'appDataFolder') { $hata += 'yedek appDataFolder''a yazilmadi' }
+          if ($dosya.icerik -match 'pc1-gemini') { $hata += 'yedek sifrelenmemis' }
+          if ((Get-Content $gd -Raw) -notmatch '"dpapi:') { $hata += 'yerel Google bilgisi DPAPI ile korunmamis' }
+          Remove-Item $gd; [Environment]::SetEnvironmentVariable('GEMINI_API_KEY', $null, 'User')
+          $c = Invoke-Bagla; Write-Host $c
+          if ([Environment]::GetEnvironmentVariable('GEMINI_API_KEY', 'User') -ne 'pc1-gemini-AAA') { $hata += 'yeni PC''de anahtar yuklenmedi' }
+          [Environment]::SetEnvironmentVariable('ZAI_API_KEY', 'pc2-zai-BBB', 'User')
+          $c = & powershell -NoProfile -ExecutionPolicy Bypass -File $ak -GoogleOtomatik | Out-String; Write-Host $c
+          if ($c -notmatch 'gonderildi: True') { $hata += 'yeni anahtar Google''a gonderilmedi' }
+          $j = Get-Content $gd -Raw | ConvertFrom-Json; $j.son_esitleme = 'eski'; [IO.File]::WriteAllText($gd, ($j | ConvertTo-Json))
+          [Environment]::SetEnvironmentVariable('ZAI_API_KEY', $null, 'User')
+          $c = & powershell -NoProfile -ExecutionPolicy Bypass -File $ak -GoogleOtomatik | Out-String; Write-Host $c
+          if ([Environment]::GetEnvironmentVariable('ZAI_API_KEY', 'User') -ne 'pc2-zai-BBB') { $hata += 'Google''daki degisiklik otomatik alinmadi' }
+          Remove-Item $gd; $env:REPOKURULUM_AKTAR_SIFRE = 'yanlis-sifre-77'
+          $c = Invoke-Bagla; Write-Host $c
+          if ($c -notmatch 'Sifre yanlis' -or (Test-Path $gd)) { $hata += 'yanlis sifre kabul edildi' }
+          $env:REPOKURULUM_ARAYUZ_TEST = '1'; $env:REPOKURULUM_AKTAR_SIFRE = $null
+          $g = & powershell -NoProfile -STA -ExecutionPolicy Bypass -File $ak | Out-String
+          if ($g -notmatch 'AKTAR_ARAYUZ_OK') { $hata += 'Google penceresi acilmadi' }
+          Stop-Process -Id $sunucu.Id -Force -ErrorAction SilentlyContinue
+          foreach ($k in $adlar) { [Environment]::SetEnvironmentVariable($k, $once[$k], 'User') }
+          Remove-Item $gd -ErrorAction SilentlyContinue
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+
       - name: ClaudeAc.bat (kuru calisma)
         shell: cmd
         run: |
@@ -852,6 +908,21 @@ jobs:
           if HOME="$E2" REPOKURULUM_AKTAR_SIFRE=yanlis-sifre-0 python3 "$K" --ice-aktar "$RUNNER_TEMP/m.rka"; then echo "yanlis sifre kabul edildi"; exit 1; fi
           HOME="$E2" REPOKURULUM_AKTAR_SIFRE=mac-sifre-123 python3 "$K" --ice-aktar "$RUNNER_TEMP/m.rka"
           grep -q "export GEMINI_API_KEY='mac-gemini-777'" "$E2/.repokurulum/ortam.sh"
+          python3 tests/google_sahte.py 8766 & MOCK=$!; sleep 2
+          echo '{"installed":{"client_id":"test.apps","client_secret":"x"}}' > "$RUNNER_TEMP/ist.json"
+          export REPOKURULUM_GOOGLE_TEST_URL=http://127.0.0.1:8766 REPOKURULUM_GOOGLE_ISTEMCI="$RUNNER_TEMP/ist.json" REPOKURULUM_GOOGLE_TARAYICI=yok REPOKURULUM_AKTAR_SIFRE=mac-google-12
+          bagla() { O="$RUNNER_TEMP/gb.txt"; rm -f "$O"; env "$@" python3 -u "$K" --google-bagla deneme@gmail.com > "$O" 2>&1 & J=$!
+            for i in $(seq 1 100); do grep -q GOOGLE_YETKI_URL "$O" 2>/dev/null && break; sleep 0.3; done
+            python3 -c "import urllib.parse,sys,urllib.request;q=dict(urllib.parse.parse_qsl(urllib.parse.urlparse(sys.argv[1]).query));urllib.request.urlopen(q['redirect_uri']+'/?code=sahte-kod&state='+urllib.parse.quote(q['state'])).read()" "$(grep GOOGLE_YETKI_URL "$O" | cut -d' ' -f2)"
+            wait $J; cat "$O"; }
+          G1="$RUNNER_TEMP/g1"; G2="$RUNNER_TEMP/g2"; mkdir -p "$G1" "$G2"
+          bagla HOME="$G1" GEMINI_API_KEY=mac1-gemini-55 | tee b1.txt; grep -q "GOOGLE BAGLANDI" b1.txt
+          test "$(stat -f %Lp "$G1/.repokurulum/google.json")" = "600"
+          bagla HOME="$G2" | tee b2.txt; grep -q "yuklenen: GEMINI_API_KEY" b2.txt
+          grep -q "export GEMINI_API_KEY='mac1-gemini-55'" "$G2/.repokurulum/ortam.sh"
+          if curl -s localhost:8766/durum | grep -q mac1-gemini-55; then echo "yedek sifrelenmemis"; exit 1; fi
+          kill $MOCK
+          unset REPOKURULUM_GOOGLE_TEST_URL REPOKURULUM_GOOGLE_ISTEMCI REPOKURULUM_GOOGLE_TARAYICI REPOKURULUM_AKTAR_SIFRE
           cd ~/.claude/skills/video-seslendirme && python3 -c "import gorsel; print('tarayici:', gorsel.tarayici_bul())"
 
       - uses: actions/upload-artifact@v4

@@ -1,9 +1,6 @@
 # repokurulum
-import base64
-import datetime
 import getpass
 import hashlib
-import hmac
 import json
 import os
 import re
@@ -12,6 +9,10 @@ import subprocess
 import sys
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import aktar as aktar_mod
+import google as gesit
 
 KOK = Path(__file__).resolve().parents[2]
 EV = Path.home()
@@ -546,8 +547,6 @@ def kural_metni(cfg, bilesenler):
     return "\n".join(s).rstrip() + "\n"
 
 
-AKTAR_TUR = 200000
-
 
 def anahtar_adlari(cfg):
     adlar = []
@@ -563,68 +562,117 @@ def anahtar_adlari(cfg):
     return adlar
 
 
-def akis(anahtar, nonce, veri):
-    cikti = bytearray(len(veri))
-    for i in range(0, len(veri), 32):
-        blok = hmac.new(anahtar, nonce + (i // 32).to_bytes(4, "big"), hashlib.sha256).digest()
-        for j, bayt in enumerate(veri[i:i + 32]):
-            cikti[i + j] = bayt ^ blok[j]
-    return bytes(cikti)
+def yerel_ortam(cfg):
+    kayitli = ortam_oku()
+    ortam = {ad: os.environ.get(ad) or kayitli.get(ad) for ad in anahtar_adlari(cfg)}
+    return {k: v for k, v in ortam.items() if v}
 
 
-def turet(sifre, tuz, tur):
-    k = hashlib.pbkdf2_hmac("sha256", sifre.encode("utf-8"), tuz, tur, 64)
-    return k[:32], k[32:]
+def ortami_yukle(degerler):
+    adlar = []
+    for ad, deger in (degerler or {}).items():
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", ad) and deger:
+            ortam_yaz(ad, str(deger))
+            GIZLILER[ad] = str(deger)
+            adlar.append(ad)
+    if adlar:
+        profil_bagla()
+    return adlar
 
 
 def disa_aktar(cfg, dosya, sifre):
-    kayitli = ortam_oku()
-    ortam = {ad: os.environ.get(ad) or kayitli.get(ad) for ad in anahtar_adlari(cfg)}
-    ortam = {k: v for k, v in ortam.items() if v}
+    ortam = yerel_ortam(cfg)
     if not ortam:
         raise ValueError("Bu bilgisayarda aktarilacak anahtar bulunamadi.")
-    acik = json.dumps({"repokurulum_aktarim": 1, "tarih": datetime.datetime.now().isoformat(), "ortam": ortam},
-                      ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    tuz, nonce = os.urandom(16), os.urandom(16)
-    k_sif, k_imza = turet(sifre, tuz, AKTAR_TUR)
-    sifreli = akis(k_sif, nonce, acik)
-    imza = hmac.new(k_imza, tuz + nonce + sifreli, hashlib.sha256).digest()
-    b64 = lambda x: base64.b64encode(x).decode("ascii")
-    zarf = {"bicim": "repokurulum-anahtar-1", "kdf": "pbkdf2-sha256", "tur": AKTAR_TUR,
-            "tuz": b64(tuz), "nonce": b64(nonce), "veri": b64(sifreli), "imza": b64(imza)}
-    Path(dosya).write_text(json.dumps(zarf, indent=2), encoding="utf-8")
-    os.chmod(dosya, 0o600)
+    fd = os.open(dosya, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(aktar_mod.zarf_olustur(sifre, ortam))
     return list(ortam)
 
 
 def anahtar_oku(dosya, sifre):
-    z = json.loads(Path(dosya).read_text(encoding="utf-8-sig"))
-    if z.get("bicim") != "repokurulum-anahtar-1":
-        raise ValueError("Bu dosya bir Repo Kurulum anahtar dosyasi degil.")
-    tuz, nonce, sifreli, imza = (base64.b64decode(z[k]) for k in ("tuz", "nonce", "veri", "imza"))
-    k_sif, k_imza = turet(sifre, tuz, int(z["tur"]))
-    if not hmac.compare_digest(hmac.new(k_imza, tuz + nonce + sifreli, hashlib.sha256).digest(), imza):
-        raise ValueError("Sifre yanlis ya da dosya bozuk.")
-    return json.loads(akis(k_sif, nonce, sifreli).decode("utf-8"))
+    return aktar_mod.zarf_oku(Path(dosya).read_text(encoding="utf-8"), sifre)
 
+
+def google_esitle(cfg):
+    d = gesit.durum_oku()
+    if not d or not d.get("yenileme"):
+        return None
+    erisim = gesit.erisim_al(KOK, d["yenileme"])
+    dosya = gesit.dosya_bul(erisim)
+    uzak, alinan = {}, []
+    if dosya:
+        uzak = {k: str(v) for k, v in (aktar_mod.zarf_oku(gesit.indir(erisim, dosya["id"]), d["sifre"]).get("ortam") or {}).items()}
+        if str(dosya.get("modifiedTime")) != str(d.get("son_esitleme")):
+            yerel = yerel_ortam(cfg)
+            alinan = ortami_yukle({k: v for k, v in uzak.items() if yerel.get(k) != v})
+    birlesik = dict(uzak)
+    birlesik.update(yerel_ortam(cfg))
+    gonderildi = False
+    son = str(dosya.get("modifiedTime")) if dosya else ""
+    if birlesik and (not dosya or aktar_mod.ozet(birlesik) != aktar_mod.ozet(uzak)):
+        r = gesit.gonder(erisim, dosya["id"] if dosya else "", aktar_mod.zarf_olustur(d["sifre"], birlesik))
+        son, gonderildi = str(r.get("modifiedTime")), True
+    d["son_esitleme"] = son
+    gesit.durum_yaz(d)
+    return {"eposta": d.get("eposta", ""), "alinan": alinan, "gonderildi": gonderildi, "sayi": len(birlesik)}
+
+
+def google_bagla(cfg, eposta):
+    o = gesit.baglan(KOK, eposta)
+    dosya = gesit.dosya_bul(o["erisim"])
+    alinan = []
+    if dosya:
+        metin = gesit.indir(o["erisim"], dosya["id"])
+        icerik = None
+        while True:
+            sifre = aktar_sifre(False, "Bu Google hesabinda yedek var. Yedegin sifresi (unuttuysan: yeni): ")
+            if sifre == "yeni":
+                if sor("Google'daki yedek BU bilgisayardaki anahtarlarla ve yeni sifreyle degistirilecek; baska bilgisayarlarda olup burada olmayan anahtarlar kaybolur. Devam? (evet/hayir): ").strip().lower() == "evet":
+                    break
+                continue
+            try:
+                icerik = aktar_mod.zarf_oku(metin, sifre)
+                break
+            except ValueError:
+                if os.environ.get("REPOKURULUM_AKTAR_SIFRE"):
+                    raise
+                print("Sifre yanlis, tekrar dene.")
+        if icerik is not None:
+            alinan = ortami_yukle(icerik.get("ortam"))
+        else:
+            sifre = aktar_sifre(True, "Yeni sifre belirle (en az 8 karakter): ")
+            yerel = yerel_ortam(cfg)
+            if not yerel:
+                raise RuntimeError("Bu bilgisayarda anahtar yok; yeni yedek olusturulamadi.")
+            dosya = gesit.gonder(o["erisim"], dosya["id"], aktar_mod.zarf_olustur(sifre, yerel))
+    else:
+        sifre = aktar_sifre(True, "Google yedegi icin sifre belirle (en az 8 karakter, yazdigin gorunmez): ")
+    gesit.durum_yaz({"eposta": o["eposta"], "yenileme": o["yenileme"], "sifre": sifre,
+                     "son_esitleme": str(dosya.get("modifiedTime")) if dosya else ""})
+    e = google_esitle(cfg)
+    return {"eposta": o["eposta"], "alinan": alinan, "sayi": e["sayi"], "vardi": bool(dosya)}
+
+
+def google_otomatik(cfg):
+    if not gesit.durum_oku():
+        return
+    try:
+        e = google_esitle(cfg)
+        yaz(f"Google esitlendi ({e['eposta']}): alinan {', '.join(e['alinan']) or 'yok'}, gonderildi {'evet' if e['gonderildi'] else 'hayir'}", "OK")
+    except Exception as e:
+        yaz(f"Google esitlemesi yapilamadi: {e}", "UYARI")
 
 def ice_aktar(dosya, sifre):
-    icerik = anahtar_oku(dosya, sifre)
-    adlar = []
-    for ad, deger in (icerik.get("ortam") or {}).items():
-        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", ad) and deger:
-            ortam_yaz(ad, str(deger))
-            adlar.append(ad)
-    profil_bagla()
-    return adlar
+    return ortami_yukle(anahtar_oku(dosya, sifre).get("ortam"))
 
 
-def aktar_sifre(tekrar):
+def aktar_sifre(tekrar, soru="Dosya sifresi (en az 8 karakter, yazdigin gorunmez): "):
     s = os.environ.get("REPOKURULUM_AKTAR_SIFRE")
     if s:
         return s
     while True:
-        s = getpass.getpass("Dosya sifresi (en az 8 karakter, yazdigin gorunmez): ")
+        s = getpass.getpass(soru)
         if len(s) < 8:
             print("Sifre en az 8 karakter olmali.")
             continue
@@ -642,6 +690,32 @@ def aktar_menu(cfg, islem):
             adlar = disa_aktar(cfg, os.path.expanduser(dosya), aktar_sifre(True))
             yaz(f"Kaydedildi: {dosya}  ({len(adlar)} anahtar: {', '.join(adlar)})", "OK")
             print("Bu dosyayi yeni bilgisayara tasi ve orada Repo Kurulum'da ice aktar. Aktardiktan sonra sil.")
+        except Exception as e:
+            yaz(f"HATA: {e}", "HATA")
+    elif islem == "g":
+        d = gesit.durum_oku()
+        if not gesit.istemci(KOK):
+            yaz("Google baglantisi bu kurulumda henuz ayarlanmamis (docs/GOOGLE-KURULUM.md). Dosya ile aktarmayi (d/i) kullanabilirsin.", "UYARI")
+            return
+        if d:
+            print(f"Bagli Google hesabi: {d.get('eposta')}")
+            c = sor("e: simdi esitle | k: baglantiyi kes | y: baska hesapla baglan | Enter: geri > ").strip().lower()
+            if c == "e":
+                google_otomatik(cfg)
+                return
+            if c == "k":
+                gesit.kes()
+                yaz("Google baglantisi kaldirildi; anahtarlar bu bilgisayarda kaldi.", "OK")
+                return
+            if c != "y":
+                return
+        eposta = sor("Gmail adresin: ").strip()
+        try:
+            r = google_bagla(cfg, eposta)
+            if r["vardi"]:
+                yaz(f"Baglandi: {r['eposta']}. Yuklenen anahtarlar: {', '.join(r['alinan']) or 'degisiklik yok'}", "OK")
+            else:
+                yaz(f"Baglandi: {r['eposta']}. Bu bilgisayardaki {r['sayi']} anahtar Google'a sifreli yedeklendi.", "OK")
         except Exception as e:
             yaz(f"HATA: {e}", "HATA")
     else:
@@ -671,9 +745,9 @@ def menu(bilesenler, secili):
             print(f"  {n:2d}. {isaret} {b['ad']}{durum}")
         print()
         print("  Numara yaz (orn: 5 12 14) -> secimi degistir | h: hepsi | t: temizle | Enter: KUR | q: cik")
-        print("  Anahtarlar: i: baska bilgisayardan ice aktar | d: bu bilgisayardan disa aktar")
+        print("  Anahtarlar: g: Google hesabi ile esitle | i: dosyadan ice aktar | d: dosyaya disa aktar")
         c = sor("> ").strip().lower()
-        if c in ("i", "d"):
+        if c in ("i", "d", "g"):
             aktar_menu(CFG, c)
             for b in bilesenler:
                 b["_kurulu"] = kurulu(b)
@@ -705,6 +779,22 @@ def main():
     cfg = json.loads((KOK / "installer" / "bilesenler.json").read_text(encoding="utf-8"))
     CFG = cfg
     arg = sys.argv[1:]
+    if arg[:1] == ["--google-otomatik"]:
+        try:
+            e = google_esitle(cfg)
+            print("GOOGLE: bagli degil" if not e else f"GOOGLE ESITLENDI: {e['eposta']} | alinan: {', '.join(e['alinan']) or 'yok'} | gonderildi: {e['gonderildi']} | toplam: {e['sayi']}")
+            return 0
+        except Exception as e:
+            print(f"GOOGLE HATA: {e}")
+            return 1
+    if len(arg) == 2 and arg[0] == "--google-bagla":
+        try:
+            r = google_bagla(cfg, arg[1])
+            print(f"GOOGLE BAGLANDI: {r['eposta']} | yuklenen: {', '.join(r['alinan']) or 'yok'} | yedek: {r['sayi']} anahtar")
+            return 0
+        except Exception as e:
+            print(f"GOOGLE HATA: {e}")
+            return 1
     if len(arg) == 2 and arg[0] in ("--disa-aktar", "--ice-aktar", "--goster"):
         try:
             if arg[0] == "--disa-aktar":
@@ -719,6 +809,7 @@ def main():
             print(f"HATA: {e}")
             return 1
     yaz(f"Repo Kurulum (Mac) - surum {cfg.get('surum', '?')}", "BASLIK")
+    google_otomatik(cfg)
     mac = [m for m in (mac_bileseni(b) for b in cfg["bilesenler"]) if m]
     yok = [b for b in cfg["bilesenler"] if b["id"] in MAC_YOK]
     tablo = {b["id"]: b for b in mac}
@@ -744,6 +835,7 @@ def main():
     for b in sira:
         r = sonuc[b["id"]]
         yaz(f"  {r:8s} {b['ad']}", {"Hata": "HATA", "Atlandi": "UYARI"}.get(r, "OK"))
+    google_otomatik(cfg)
     metin = kural_metni(cfg, mac)
     KURAL_DOSYASI.write_text(metin, encoding="utf-8")
     if komut_var("pbcopy") and not SESSIZ:

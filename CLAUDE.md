@@ -28,8 +28,8 @@ Amaç: Windows ve Mac'te Claude Code ortamını (MCP, skill, ajan, kanca, GLM) t
 ## İçerik
 - `installer/` — kurulum uygulaması, bileşen listesi ve kullanıcının `.claude` klasörüne kopyalanan dosyalar
 - `scripts/` — elle çalıştırılan yardımcı .bat betikleri (doğrulama, graphify, ek MCP)
-- `docs/` — `ARAC-SECIMI.md` (bileşen kurallarından üretilir, elle düzenlenmez) ve MIT repo listesi
-- `tests/` — CI testlerinin kullandığı örnek girdiler (durum satırı JSON'u, transkript)
+- `docs/` — `ARAC-SECIMI.md` (bileşen kurallarından üretilir, elle düzenlenmez), `GOOGLE-KURULUM.md` (Google eşitleme için tek seferlik Google Cloud ayarı) ve MIT repo listesi
+- `tests/` — CI testlerinin kullandığı örnek girdiler ve sahte Google sunucusu
 - `graphify-out/` — graphify grafiği (üretilmiş çıktı)
 - `RepoKurulumBaslat.bat` — Windows'ta tek tıkla en güncel sürümü indirip kurulum penceresini açar (`bootstrap.ps1`'i çalıştırır)
 - `bootstrap.ps1` — repoyu ZIP olarak `%LOCALAPPDATA%\RepoKurulum\app`'e indirir ve `installer/RepoKurulum.ps1`'i başlatır; CI bunu `RepoKurulum.exe`'ye derler

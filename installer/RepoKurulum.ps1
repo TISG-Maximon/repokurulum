@@ -249,6 +249,30 @@ function Request-Gizli($Gizli, [string]$BilesenAdi) {
     return $true
 }
 
+function Invoke-GoogleEsitle {
+    $gd = Join-Path $env:LOCALAPPDATA 'RepoKurulum\google.json'
+    $ab = Join-Path $script:Kok 'installer\aktar.ps1'
+    if (-not (Test-Path -LiteralPath $gd) -or -not (Test-Path -LiteralPath $ab)) { return }
+    if ($script:DurumEtiketi) { $script:DurumEtiketi.Text = '  Google hesabiyla anahtarlar esitleniyor...' }
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = 'powershell.exe'
+        $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $ab + '" -GoogleOtomatik'
+        $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true
+        $sp = [System.Diagnostics.Process]::Start($psi)
+        $okuma = $sp.StandardOutput.ReadToEndAsync()
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        while (-not $sp.HasExited -and $sw.Elapsed.TotalSeconds -lt 90) { Invoke-UiPump; Start-Sleep -Milliseconds 150 }
+        if (-not $sp.HasExited) { try { $sp.Kill() } catch { }; Write-Log 'Google esitlemesi zaman asimina ugradi' 'UYARI' }
+        else {
+            $cikti = ([string]$okuma.Result).Trim()
+            if ($cikti) { Write-Log $cikti $(if ($sp.ExitCode -eq 0) { 'OK' } else { 'UYARI' }) }
+        }
+    } catch { Write-Log ('Google esitlemesi yapilamadi: ' + $_.Exception.Message) 'UYARI' }
+    $script:Gizliler = @{}
+    if ($script:DurumEtiketi) { $script:DurumEtiketi.Text = '  Hazir' }
+}
+
 # ------------------------------------------------------------------ Kontroller
 function Get-McpListesi {
     if ($null -ne $script:McpOnbellek) { return $script:McpOnbellek }
@@ -903,8 +927,10 @@ if ($Sessiz) {
     else { $idler = @($Tum | Where-Object { $_.varsayilan } | ForEach-Object { $_.id }) }
     $plan = Get-Bagimliliklarla $idler
     Write-Log ("Kurulacak: " + (($plan | ForEach-Object { $_.id }) -join ', '))
+    Invoke-GoogleEsitle
     $ozet = @()
     foreach ($b in $plan) { $ozet += ('{0,-22} {1}' -f $b.id, (Install-Bilesen $b)) }
+    Invoke-GoogleEsitle
     Write-Log '---------------- OZET ----------------'
     foreach ($s in $ozet) { Write-Log $s }
     Write-Log "Hata sayisi: $($script:Hatalar)" $(if ($script:Hatalar) { 'HATA' } else { 'OK' })
@@ -1104,7 +1130,7 @@ $btnGeri     = New-Dugme 'Son Pencereleri Ac' 170
 $btnLog      = New-Dugme 'Log Klasoru' 100
 $btnKural    = New-Dugme 'Kurallari Kopyala' 140
 $btnGithub   = New-Dugme 'GitHub Hesaplari' 130
-$btnAktar    = New-Dugme 'Anahtarlari Aktar' 140
+$btnAktar    = New-Dugme 'Anahtarlar / Google' 150
 $chkZorla    = New-Object System.Windows.Forms.CheckBox
 $chkZorla.Text = 'MCP kayitlarini yeniden ekle'; $chkZorla.Width = 200; $chkZorla.Height = 30
 [void]$panel.Controls.Add($chkZorla)
@@ -1204,6 +1230,7 @@ $btnKur.add_Click({
         $script:ListView.Enabled = $true; $script:ListeGlm.Enabled = $true
         Update-UstGrup
         Update-GeriSayi
+        Invoke-GoogleEsitle
     }
     if ($script:Hatalar -eq 0) {
         Write-Log "TAMAMLANDI. Simdi 'Claude'u Ac (yeni sekme)' ile klasorunu sec, giris yap ve /mcp yaz." 'OK'
@@ -1303,6 +1330,7 @@ $form.add_Shown({
     Write-Log "Log dosyasi: $LogFile"
     if (-not (Test-Komut 'winget')) { Write-Log "winget bulunamadi. Microsoft Store'dan 'App Installer' kur; bazi bilesenler alternatif yontemle kurulur." 'UYARI' }
     $form.UseWaitCursor = $true
+    Invoke-GoogleEsitle
     Find-YeniBilesenler
     Update-TumDurumlar
     Update-GeriSayi
