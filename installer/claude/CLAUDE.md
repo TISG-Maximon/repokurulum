@@ -20,7 +20,7 @@ Amaç: kurulumun kullanıcının `~/.claude` (ve `~/.local/bin`) klasörüne kop
 - `github-hesap.cmd` — `github-hesap` komutu
 - `glm-kod.cmd` — GLM ile tek seferlik Claude Code (cmd)
 - `glm-kod` — aynısı, Git Bash/Mac için
-- `repokurulum-glm-ac.ps1` — ayrı GLM penceresi: model listesi, efor, klasör ve konuşma seçimi, `.claude-glm` profili
+- `repokurulum-glm-ac.ps1` — ayrı GLM penceresi: model listesi, efor, klasör ve konuşma seçimi, `.claude-glm` profili; Repolarım'da GLM erişimi açık repoları izinli klasörlere yazar
 - `repokurulum-glm-ayar.json` — GLM oturumlarına verilen `--settings` (WebSearch kapalı)
 
 ## Kurallar

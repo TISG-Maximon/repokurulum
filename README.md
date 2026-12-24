@@ -124,6 +124,12 @@ Claude Code'a yetenek eklemenin 4 yolu var; bu repo dördünü de kullanır:
   - Notlar yalnız `.md` dosyasıdır; ürünü ve derlemeyi etkilemez.
   - Elle kullanım, proje klasöründe: `uv run --script ~/.claude/skills/dal-notlari/dal.py agac` ya da `... kontrol --hepsi`.
 
+### 2.4c Repolarım (kendi repoların)
+- Repo Kurulum > **Repolarim** sekmesi > **Repo Ekle**: repo adresini yaz, "Claude bunu nasıl kullansın" talimatını yaz ya da şablon seç (Referans, Geliştirme, Skill/ajan deposu, Belge/veri), Claude ve GLM erişimini seç.
+- Repo `ClaudeProjeler\repolar\<ad>` altına indirilir. Claude'un izinli klasörlerine eklenir ve talimatıyla birlikte kurallar dosyasına yazılır: her projede, her konuşmada Claude bu repoları ve nasıl kullanacağını bilir. `CLAUDE.md`'ye dokunulmaz.
+- **Içerigini Gor**: dosya ağacı ve README. Bileşen listesinde bir satıra çift tıklamak da o bileşenin ayrıntılarını (ne kurduğu, kuralları, kaynağı) gösterir.
+- Mac'te kurulum menüsünde `r`.
+
 ### 2.4b Anahtarları yeni bilgisayara taşıma
 - Eski PC'de Repo Kurulum > **Anahtarlari Aktar** > **Disa aktar**: API anahtarların ve GitHub hesapların, belirlediğin şifreyle şifrelenmiş tek bir `.rka` dosyasına kaydedilir.
 - Yeni PC'de Repo Kurulum > **Anahtarlari Aktar** > **Ice aktar**: dosyayı ve şifreyi ver. Anahtarlar tanımlanır, GitHub hesapları yeniden bağlanır; kurulum anahtar sormaz.

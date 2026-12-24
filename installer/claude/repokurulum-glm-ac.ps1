@@ -185,6 +185,10 @@ if (-not $s.PSObject.Properties['permissions']) { $s | Add-Member -NotePropertyN
 $deny = @(); if ($s.permissions.PSObject.Properties['deny']) { $deny = @($s.permissions.deny) }
 if ($deny -notcontains 'WebSearch') { $deny += 'WebSearch' }
 $s.permissions | Add-Member -NotePropertyName deny -NotePropertyValue $deny -Force
+$repoDizin = @()
+$repoDosya = Join-Path $env:LOCALAPPDATA 'RepoKurulum\repolarim.json'
+if (Test-Path -LiteralPath $repoDosya) { try { $rv = [IO.File]::ReadAllText($repoDosya) | ConvertFrom-Json; $repoDizin = @($rv.repolar | Where-Object { $_.glm -and (Test-Path -LiteralPath $_.klasor) } | ForEach-Object { [string]$_.klasor }) } catch { } }
+$s.permissions | Add-Member -NotePropertyName additionalDirectories -NotePropertyValue $repoDizin -Force
 [IO.File]::WriteAllText($glmAyar, ($s | ConvertTo-Json -Depth 32), $Utf8)
 Set-ProfilClaudeMd $Ana $Profil
 foreach ($dosya in @('keybindings.json')) {

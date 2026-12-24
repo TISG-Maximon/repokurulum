@@ -26,7 +26,13 @@ param(
     [switch]$TumKurallar,
     [switch]$GuncellemeKontrol,
     [switch]$Guncelle,
-    [string]$Yapilandirma = ''
+    [string]$Yapilandirma = '',
+    [string]$RepoEkle = '',
+    [string]$RepoAd = '',
+    [string]$RepoTalimat = '',
+    [string]$RepoIndir = '',
+    [string]$RepoSil = '',
+    [switch]$RepoListe
 )
 
 $ErrorActionPreference = 'Continue'
@@ -731,12 +737,13 @@ function Get-Bagimliliklarla([string[]]$Idler) {
 Update-EnvPath
 Write-Log "RepoKurulum $($Config.surum) - log: $LogFile"
 
+. (Join-Path $PSScriptRoot 'repolar.ps1')
 function Get-KuralDosyaYolu { return (Join-Path (Join-Path $env:USERPROFILE '.claude') ([string]$Config.kural_dosyasi).Replace('/', '\')) }
 function Write-KuralDosyasi {
     try {
         $yol = Get-KuralDosyaYolu
         $ust = (@($Config.kural_dosya_ust) -join "`n").Replace('{surum}', [string]$Config.surum)
-        $metin = $ust + "`n" + (Get-KuralMetni)
+        $metin = $ust + "`n" + (Get-KuralMetni) + (Get-RepoKuralBolumu)
         if (Test-Path -LiteralPath $yol) {
             $eski = [IO.File]::ReadAllText($yol, (New-Object System.Text.UTF8Encoding($false)))
             if ($eski -ceq $metin) { return $yol }
@@ -776,6 +783,22 @@ function Remove-EskiKuralBolumu {
     $yeni = (($kalan -join "`n").TrimEnd()) + "`n"
     [IO.File]::WriteAllText($yol, $yeni, (New-Object System.Text.UTF8Encoding($false)))
     Write-Log "CLAUDE.md'deki eski kural bolumu silindi ($adet satir). Yedek: $yedek" 'OK'
+}
+
+if ($RepoEkle -or $RepoIndir -or $RepoSil -or $RepoListe) {
+    $kod = 0
+    try {
+        if ($RepoEkle) { $r = Add-Repo $RepoEkle $RepoAd $RepoTalimat; Write-Log "Repo eklendi: $($r.ad) -> $($r.klasor)" 'OK'; if ($RepoIndir -ne 'yok') { $kod = Install-Repo $r } }
+        elseif ($RepoIndir) {
+            $v = Read-RepoVerisi
+            foreach ($r in @($v.repolar | Where-Object { $RepoIndir -eq 'hepsi' -or $_.ad -eq $RepoIndir })) { $k = Install-Repo $r; if ($k -ne 0) { $kod = $k } }
+        }
+        elseif ($RepoSil) { if (-not (Remove-Repo $RepoSil $true)) { Write-Log "Repo yok: $RepoSil" 'HATA'; $kod = 1 } }
+        if ($RepoListe) { foreach ($r in @((Read-RepoVerisi).repolar)) { Write-Output ('{0}  {1}  {2}  {3}' -f $r.ad, $(if (Test-Path -LiteralPath (Join-Path $r.klasor '.git')) { 'indirildi' } else { 'indirilmedi' }), $r.klasor, $r.url) } }
+        Sync-RepoIzinleri
+        [void](Write-KuralDosyasi)
+    } catch { Write-Log $_.Exception.Message 'HATA'; $kod = 1 }
+    exit $kod
 }
 
 if ($Kurallar -or $TumKurallar) {
@@ -1107,7 +1130,9 @@ $isaretOlay = {
 $acOlay = {
     param($s, $e)
     $sec = $s.SelectedItems
-    if ($sec.Count -gt 0 -and $sec[0].ToolTipText) { Start-Process $sec[0].ToolTipText }
+    if ($sec.Count -eq 0) { return }
+    $b = $IdTablo[[string]$sec[0].Tag]
+    if ($b) { Show-IcerikPenceresi ("Bilesen: " + $b.ad) (Get-BilesenAyrinti $b) ([string]$b.repo) (Get-BilesenKlasoru $b) }
 }
 $lv.add_ItemChecked($isaretOlay); $lvGlm.add_ItemChecked($isaretOlay)
 $lv.add_ItemActivate($acOlay); $lvGlm.add_ItemActivate($acOlay)
@@ -1343,7 +1368,7 @@ $sekmeler.add_DrawItem({
     $secili = ($e.Index -eq $s.SelectedIndex)
     $zf = New-Object System.Drawing.SolidBrush($(if ($secili) { $Tema.Kart } else { $Tema.Zemin }))
     $g.FillRectangle($zf, $r); $zf.Dispose()
-    $renk = if ($e.Index -eq 1) { $Tema.Glm } else { $Tema.Claude }
+    $renk = switch ($e.Index) { 1 { $Tema.Glm } 2 { $Tema.Yesil } default { $Tema.Claude } }
     if ($secili) { $cf = New-Object System.Drawing.SolidBrush($renk); $g.FillRectangle($cf, $r.X, $r.Bottom - 3, $r.Width, 3); $cf.Dispose() }
     $yr = if ($secili) { $Tema.Yazi } else { $Tema.Soluk }
     [System.Windows.Forms.TextRenderer]::DrawText($g, $s.TabPages[$e.Index].Text.Trim(), $s.Font, $r, $yr, [System.Windows.Forms.TextFormatFlags]'HorizontalCenter, VerticalCenter')
@@ -1368,6 +1393,8 @@ $sayfaGlm.Controls.Add($lvGlm)
 $sayfaGlm.Controls.Add($glmPanel)
 [void]$sekmeler.TabPages.Add($sayfaClaude)
 [void]$sekmeler.TabPages.Add($sayfaGlm)
+$sayfaRepo = New-RepolarSayfasi
+[void]$sekmeler.TabPages.Add($sayfaRepo)
 
 $script:GlmAyarYolu = Join-Path $env:LOCALAPPDATA 'RepoKurulum\glm-ayar.json'
 $script:EforKod = @{ dusuk = 'low'; orta = 'medium'; yuksek = 'high' }
@@ -1439,6 +1466,8 @@ $form.add_Shown({
     Find-YeniBilesenler
     Update-TumDurumlar
     Update-GeriSayi
+    Update-RepoListesi
+    Sync-RepoIzinleri
     [void](Write-KuralDosyasi)
     $form.UseWaitCursor = $false
     if ($env:REPOKURULUM_ARAYUZ_TEST -ne '1') { Remove-EskiKuralBolumu }
@@ -1455,6 +1484,12 @@ $form.add_Shown({
             $bmp = New-Object System.Drawing.Bitmap($form.Width, $form.Height)
             $form.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
             $bmp.Save((Join-Path $LogDir 'arayuz.png'), [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+            $sekmeler.SelectedIndex = 2
+            for ($i = 0; $i -lt 10; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+            $bmp = New-Object System.Drawing.Bitmap($form.Width, $form.Height)
+            $form.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
+            $bmp.Save((Join-Path $LogDir 'repolar.png'), [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+            $sekmeler.SelectedIndex = 0
         } catch { }
         Write-Log ("ARAYUZ_OK - {0} satir listelendi (GLM: {1}, dugme: {2})" -f @(Get-Ogeler).Count, $script:ListeGlm.Items.Count, $btnGeri.Text) 'OK'
         $form.Close()

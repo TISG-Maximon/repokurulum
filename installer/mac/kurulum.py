@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import aktar as aktar_mod
 import google as gesit
+import repolar as repo_mod
 
 KOK = Path(__file__).resolve().parents[2]
 EV = Path.home()
@@ -775,7 +776,7 @@ def aktar_menu(cfg, islem):
 
 def kural_dosyasi_yaz(cfg, bilesenler):
     yol = EV / ".claude" / cfg.get("kural_dosyasi", "rules/repokurulum-arac-kurallari.md")
-    metin = "\n".join(cfg.get("kural_dosya_ust") or []).replace("{surum}", str(cfg.get("surum", ""))) + "\n" + kural_metni(cfg, bilesenler)
+    metin = "\n".join(cfg.get("kural_dosya_ust") or []).replace("{surum}", str(cfg.get("surum", ""))) + "\n" + kural_metni(cfg, bilesenler) + repo_mod.kural_bolumu(cfg)
     if yol.exists():
         eski = yol.read_text(encoding="utf-8")
         if eski == metin:
@@ -809,6 +810,48 @@ def eski_kurallari_temizle(cfg):
     yaz(f"Eski kural bolumu silindi. Yedek: {yedek}", "OK")
 
 
+def repo_menu(cfg, bilesenler):
+    while True:
+        v = repo_mod.oku()
+        print()
+        yaz("Repolarim", "BASLIK")
+        if not v["repolar"]:
+            print("  (henuz repo yok)")
+        for n, r in enumerate(v["repolar"], 1):
+            durum = "indirildi" if (Path(r["klasor"]) / ".git").exists() else "indirilmedi"
+            erisim = "+".join(x for x, a in (("Claude", r.get("claude")), ("GLM", r.get("glm"))) if a) or "kapali"
+            print(f"  {n:2d}. {r['ad']}  [{durum}, {erisim}]  {r.get('talimat', '')[:60]}")
+        c = sor("\n  e: ekle | g: hepsini indir/guncelle | <numara>: icerigini gor | s <numara>: kaldir | Enter: geri > ").strip().lower()
+        if not c:
+            return
+        try:
+            if c == "e":
+                url = sor("Repo adresi: ").strip()
+                ad = sor("Ad (bos = adresten): ").strip()
+                for i, sb in enumerate(cfg.get("repo_sablonlari") or [], 1):
+                    print(f"  {i}. {sb['ad']}: {sb['metin']}")
+                t = sor("Claude bu repoyu nasil kullansin? (sablon numarasi ya da kendi metnin): ").strip()
+                if t.isdigit() and 1 <= int(t) <= len(cfg.get("repo_sablonlari") or []):
+                    t = cfg["repo_sablonlari"][int(t) - 1]["metin"]
+                glm = sor("GLM de erissin mi? (evet/hayir) [evet]: ").strip().lower() != "hayir"
+                r = repo_mod.ekle(url, ad, t, True, glm)
+                repo_mod.indir(r)
+            elif c == "g":
+                for r in v["repolar"]:
+                    repo_mod.indir(r)
+            elif c.startswith("s ") and c[2:].strip().isdigit():
+                r = v["repolar"][int(c[2:]) - 1]
+                k = sor(f"'{r['ad']}' kaldirilsin; indirilen klasor de silinsin mi? (evet/hayir): ").strip().lower() == "evet"
+                repo_mod.sil(r["ad"], k)
+            elif c.isdigit() and 1 <= int(c) <= len(v["repolar"]):
+                print(repo_mod.icerik(v["repolar"][int(c) - 1]))
+                continue
+        except (ValueError, IndexError) as e:
+            yaz(f"HATA: {e}", "HATA")
+        repo_mod.izinleri_esitle()
+        kural_dosyasi_yaz(cfg, bilesenler)
+
+
 def menu(bilesenler, secili):
     while True:
         print()
@@ -823,8 +866,11 @@ def menu(bilesenler, secili):
             print(f"  {n:2d}. {isaret} {b['ad']}{durum}")
         print()
         print("  Numara yaz (orn: 5 12 14) -> secimi degistir | h: hepsi | t: temizle | Enter: KUR | q: cik")
-        print("  Anahtarlar: g: Google hesabi ile esitle | i: dosyadan ice aktar | d: dosyaya disa aktar")
+        print("  Anahtarlar: g: Google hesabi ile esitle | i: dosyadan ice aktar | d: dosyaya disa aktar | r: Repolarim")
         c = sor("> ").strip().lower()
+        if c == "r":
+            repo_menu(CFG, bilesenler)
+            continue
         if c in ("i", "d", "g"):
             aktar_menu(CFG, c)
             for b in bilesenler:
@@ -872,6 +918,23 @@ def main():
             return 0
         except Exception as e:
             print(f"GOOGLE HATA: {e}")
+            return 1
+    if arg[:1] in (["--repo-ekle"], ["--repo-listele"], ["--repo-sil"]):
+        try:
+            if arg[0] == "--repo-ekle":
+                r = repo_mod.ekle(arg[1], "", " ".join(arg[2:]))
+                print("REPO EKLENDI: " + r["ad"])
+                if repo_mod.indir(r) != 0:
+                    print("REPO INDIRILEMEDI")
+            elif arg[0] == "--repo-sil":
+                print("REPO SILINDI" if repo_mod.sil(arg[1], True) else "REPO YOK")
+            for r in repo_mod.oku()["repolar"]:
+                print(f"{r['ad']}  {r['klasor']}  {r['url']}")
+            repo_mod.izinleri_esitle()
+            kural_dosyasi_yaz(cfg, [m for m in (mac_bileseni(b) for b in cfg["bilesenler"]) if m])
+            return 0
+        except (ValueError, IndexError) as e:
+            print(f"HATA: {e}")
             return 1
     if len(arg) == 2 and arg[0] in ("--disa-aktar", "--ice-aktar", "--goster"):
         try:

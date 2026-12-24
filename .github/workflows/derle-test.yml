@@ -396,6 +396,35 @@ jobs:
           Remove-Item $md -Force
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
+      - name: Repolarim (ekle, indir, kurallar dosyasi, izinli klasorler, kaldir)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $hata = @()
+          $ay = "$env:USERPROFILE\.claude\settings.json"
+          $kd = "$env:USERPROFILE\.claude\rules\repokurulum-arac-kurallari.md"
+          .\installer\RepoKurulum.ps1 -RepoEkle https://github.com/octocat/Hello-World.git -RepoTalimat "Referans olarak oku, degistirme."
+          if ($LASTEXITCODE -ne 0) { $hata += 'repo eklenemedi/indirilemedi' }
+          $kl = "$env:USERPROFILE\ClaudeProjeler\repolar\hello-world"
+          if (-not (Test-Path "$kl\.git")) { $hata += 'repo indirilmedi' }
+          $a = Get-Content $ay -Raw | ConvertFrom-Json
+          if (@($a.permissions.additionalDirectories) -notcontains $kl) { $hata += 'repo izinli klasorlere eklenmedi' }
+          $kt = [IO.File]::ReadAllText($kd, [Text.Encoding]::UTF8)
+          if ($kt -notmatch '### hello-world' -or $kt -notmatch 'Referans olarak oku') { $hata += 'repo kurallar dosyasina yazilmadi' }
+          .\installer\RepoKurulum.ps1 -RepoEkle "https://github.com/a/b.git & calc" | Out-Null
+          if ($LASTEXITCODE -eq 0) { $hata += 'gecersiz adres kabul edildi' }
+          .\installer\RepoKurulum.ps1 -RepoEkle "--upload-pack=calc" | Out-Null
+          if ($LASTEXITCODE -eq 0) { $hata += 'secenek gibi adres kabul edildi' }
+          $l = .\installer\RepoKurulum.ps1 -RepoListe | Out-String
+          if ($l -notmatch 'hello-world\s+indirildi') { $hata += "liste yanlis: $l" }
+          .\installer\RepoKurulum.ps1 -RepoSil hello-world
+          if (Test-Path $kl) { $hata += 'repo klasoru silinmedi' }
+          $a = Get-Content $ay -Raw | ConvertFrom-Json
+          if (@($a.permissions.additionalDirectories) -contains $kl) { $hata += 'izinli klasor kaldirilmadi' }
+          if ([IO.File]::ReadAllText($kd, [Text.Encoding]::UTF8) -match '### hello-world') { $hata += 'kurallar dosyasindan repo kaldirilmadi' }
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+
       - name: NotebookLM oturumunu canli tut (zamanlanmis gorev)
         shell: powershell
         run: |
@@ -856,7 +885,7 @@ jobs:
           if (Test-Path "$ga.yedek") { Move-Item "$ga.yedek" $ga -Force }
           $env:REPOKURULUM_ARAYUZ_TEST = '1'; $env:REPOKURULUM_GOOGLE_ISTEMCI = $null
           & powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$PWD\installer\aktar.ps1" | Out-Null
-          foreach ($png in 'arayuz.png', 'aktar.png') {
+          foreach ($png in 'arayuz.png', 'repolar.png', 'aktar.png') {
             $yol = "$env:LOCALAPPDATA\RepoKurulum\logs\$png"
             if (Test-Path $yol) {
               $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($yol))
@@ -963,6 +992,12 @@ jobs:
           if curl -s localhost:8766/durum | grep -q mac1-gemini-55; then echo "yedek sifrelenmemis"; exit 1; fi
           kill $MOCK
           unset REPOKURULUM_GOOGLE_TEST_URL REPOKURULUM_GOOGLE_ISTEMCI REPOKURULUM_GOOGLE_TARAYICI REPOKURULUM_AKTAR_SIFRE
+          python3 "$K" --repo-ekle https://github.com/octocat/Hello-World.git "Referans olarak oku." | tee r1.txt
+          grep -q "REPO EKLENDI: hello-world" r1.txt; test -d ~/ClaudeProjeler/repolar/hello-world/.git
+          grep -q "### hello-world" ~/.claude/rules/repokurulum-arac-kurallari.md
+          python3 -c "import json,os;d=json.load(open(os.path.expanduser('~/.claude/settings.json')));assert os.path.expanduser('~/ClaudeProjeler/repolar/hello-world') in d['permissions']['additionalDirectories']"
+          if python3 "$K" --repo-ekle "--upload-pack=x"; then echo "secenek gibi adres kabul edildi"; exit 1; fi
+          python3 "$K" --repo-sil hello-world | grep -q "REPO SILINDI"; test ! -d ~/ClaudeProjeler/repolar/hello-world
           cd ~/.claude/skills/video-seslendirme && python3 -c "import gorsel; print('tarayici:', gorsel.tarayici_bul())"
 
       - uses: actions/upload-artifact@v4

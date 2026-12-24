@@ -1,5 +1,5 @@
 {
-  "surum": "1.28.0",
+  "surum": "1.29.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; kurulum bunlardan kurulu araclarin kurallarini ~/.claude/rules/repokurulum-arac-kurallari.md dosyasina kendiliginden yazar (Claude her konusmada okur; CLAUDE.md'ye dokunulmaz). Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "kural_dosyasi": "rules/repokurulum-arac-kurallari.md",
@@ -12,6 +12,26 @@
     "**Öncelik:** Kullanıcının açık isteği ve projenin kendi `CLAUDE.md` / dal notları bu dosyadan önce gelir; çelişirse onları izle. Bu dosyaya not yazma; kalıcı notlar `CLAUDE.md`'ye ya da dal notlarına gider.",
     ""
   ],
+  "repo_sablonlari": [
+    {
+      "ad": "Referans (yalnız oku)",
+      "metin": "Başvuru kaynağı. Yapıya ve kod örneklerine bakmak için oku; içinde değişiklik, commit ya da push yapma."
+    },
+    {
+      "ad": "Geliştirme",
+      "metin": "Bu repoda geliştirme yapılır. Değişiklik yapabilirsin; önce repodaki CLAUDE.md ve dal notlarını oku. Commit ve push için önce kullanıcıya sor."
+    },
+    {
+      "ad": "Skill / ajan deposu",
+      "metin": "İçindeki SKILL.md, ajan ve komut tanımlarını gerektiğinde oku ve uygula; dosyaları değiştirme."
+    },
+    {
+      "ad": "Belge / veri",
+      "metin": "İçindeki belgeleri ve verileri bilgi kaynağı olarak kullan; alıntı yaparken dosya yolunu belirt; değiştirme."
+    }
+  ],
+  "repo_kural_basligi": "Kendi repoların (Repo Kurulum > Repolarım)",
+  "repo_kural_aciklama": "Kullanıcının eklediği repolar aşağıda. Klasörleri izinli dizinlere eklendi; hangi projede çalışırsan çalış yoluyla okuyabilirsin. Her reponun 'Nasıl kullanılacak' talimatına uy; talimat yoksa yalnız oku. Kullanıcı bir repoyu adıyla anarsa (örn. \"X reposundaki ...\") önce o klasöre bak. GLM erişimi kapalı olan repoyu GLM oturumunda (REPOKURULUM_GLM=1) kullanma.",
   "genel_kurallar": [
     "**Karar süreci (her istekte bu sırayla):** (1) İsteğin amacını ve gerektirdiği eylemleri çıkar (örn. \"bu PDF'teki tabloyu al, güncel fiyatlarla karşılaştır\" → belge okuma + web araması). (2) Her eylemi aşağıdaki **Hızlı eşleme** tablosunda bul; koşulu tutan aracı seç. (3) Aracın **Ne zaman değil** satırı tutuyorsa aynı başlıktaki bir sonrakine geç. (4) Eylemleri sırayla uygula, her sonucu **Doğrula** satırına göre kontrol et. (5) Ancak sonra cevap ver.",
     "**Proaktif ol:** Bir aracın Ne zaman koşulu tutuyorsa kullanıcı adını söylemese de kullan. Kullanıcı bir aracı adıyla isterse her zaman onu kullan.",
