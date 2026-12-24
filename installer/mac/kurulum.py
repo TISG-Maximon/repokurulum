@@ -585,7 +585,7 @@ def ad_izinli(ad):
 
 def github_degeri(ad, v):
     if ad.startswith("GITHUB_PAT_"):
-        return bool(re.fullmatch(r"(ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{10,255}", v))
+        return bool(re.fullmatch(r"(ghp_|gho_|ghu_|ghs_|ghr_|github_pat_)[A-Za-z0-9_.-]{10,2048}", v))
     if ad.startswith("GITHUB_GIRIS_"):
         return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}", v))
     if ad.startswith("GITHUB_MCP_"):

@@ -23,7 +23,7 @@ function Test-IzinliAd([string]$Ad) {
 }
 function Test-IzinliDeger([string]$Deger) { return ($Deger -and $Deger.Length -le 8192 -and $Deger -notmatch "[\r\n\x00]") }
 function Test-GithubDegeri([string]$Ad, [string]$Deger) {
-    if ($Ad -like 'GITHUB_PAT_*') { return ($Deger -cmatch '^(ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{10,255}$') }
+    if ($Ad -like 'GITHUB_PAT_*') { return ($Deger -cmatch '^(ghp_|gho_|ghu_|ghs_|ghr_|github_pat_)[A-Za-z0-9_.-]{10,2048}$') }
     if ($Ad -like 'GITHUB_GIRIS_*') { return ($Deger -cmatch '^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$') }
     if ($Ad -like 'GITHUB_MCP_*') { return ($Deger -cmatch '^github(-[a-z0-9_-]{1,40})?$') }
     return $true

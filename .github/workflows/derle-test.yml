@@ -506,6 +506,7 @@ jobs:
           Write-Host ($h -join ' | ')
           if ($h.Count -lt 2 -or $h[0] -ne '' -or $h[1] -notlike '*repokurulum-github.ps1*-Kimlik') { Write-Host '::error::git kimlik yardimcisi ayarlanmadi'; exit 1 }
           if ((git config --global --get credential.https://github.com.useHttpPath) -ne 'true') { Write-Host '::error::useHttpPath yok'; exit 1 }
+          Write-Host ("Test token uzunlugu: {0}, bicim uygun: {1}" -f $env:TEST_TOKEN.Length, ($env:TEST_TOKEN -cmatch '^(ghp_|gho_|ghu_|ghs_|ghr_|github_pat_)[A-Za-z0-9_.-]{10,2048}$'))
           $ek = @{ 'GITHUB_PAT_GITHUB_YANLIS' = 'ghp_gecersiz1234567890'; 'GITHUB_GIRIS_GITHUB_YANLIS' = 'yanlis-hesap'; 'GITHUB_PAT_GITHUB_DOGRU' = $env:TEST_TOKEN; 'GITHUB_GIRIS_GITHUB_DOGRU' = 'dogru-hesap'; 'GITHUB_PAT_GITHUB_SAHIP' = 'ghp_sahte4567890123'; 'GITHUB_GIRIS_GITHUB_SAHIP' = 'TISG-Maximon' }
           foreach ($k in $ek.Keys) { [Environment]::SetEnvironmentVariable($k, $ek[$k], 'User') }
           $es = "$env:LOCALAPPDATA\RepoKurulum\github-repo-hesap.json"; Remove-Item $es -ErrorAction SilentlyContinue

@@ -7,7 +7,7 @@ $JsonYolu = Join-Path $env:USERPROFILE '.claude.json'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:USERPROFILE\.local\bin;$env:APPDATA\npm"
 
-function Test-TokenBicimi([string]$t) { return ($t -cmatch '^(ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{10,255}$') }
+function Test-TokenBicimi([string]$t) { return ($t -cmatch '^(ghp_|gho_|ghu_|ghs_|ghr_|github_pat_)[A-Za-z0-9_.-]{10,2048}$') }
 function Test-GirisBicimi([string]$g) { return ($g -cmatch '^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$') }
 function Get-DuzAd([string]$s) {
     $t = $s.Trim().ToLower()
