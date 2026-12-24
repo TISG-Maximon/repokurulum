@@ -5,7 +5,7 @@ Bu ayar **bir kez** yapılır, repoya eklenir ve sonra her PC'de (Windows ve Mac
 ## Ne yapar?
 - Repo Kurulum'da **Anahtarlar / Google** → Gmail adresini yaz → **Google ile bağlan**. Tarayıcıda Google giriş sayfası açılır; girişten sonra pencereye dönülür.
 - API anahtarların ve GitHub hesapların **senin şifrenle şifrelenip** Google Drive'ındaki gizli uygulama klasörüne kaydedilir. Bu klasör Drive'da görünmez ve başka uygulamalar onu okuyamaz.
-- Yeni bir PC'de aynı Gmail ile bağlanıp şifreni bir kez girince her şey yüklenir. Sonra her açılışta kendiliğinden eşitlenir.
+- Bağlandığın anda eşitleme başlar. Yeni bir PC'de aynı Gmail ile bağlanıp şifreni bir kez girince her şey yüklenir. Sonra elle bir şey yapman gerekmez; eşitleme kendiliğinden olur: açılışta, kurulumdan sonra, dosyadan içe aktarınca, GitHub hesabı ekleyince.
 - Araya bir sunucu girmez: bilgisayar doğrudan Google'a bağlanır, veri yalnızca senin Google hesabında durur.
 
 ## 1. Google Cloud projesi

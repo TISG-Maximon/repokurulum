@@ -742,10 +742,8 @@ def aktar_menu(cfg, islem):
             return
         if d:
             print(f"Bagli Google hesabi: {d.get('eposta')}")
-            c = sor("e: simdi esitle | k: baglantiyi kes | y: baska hesapla baglan | Enter: geri > ").strip().lower()
-            if c == "e":
-                google_otomatik(cfg)
-                return
+            print("Anahtarlar otomatik esitlenir (baglaninca, acilista, kurulumdan sonra, ice aktarinca).")
+            c = sor("k: baglantiyi kes | y: baska hesapla baglan | Enter: geri > ").strip().lower()
             if c == "k":
                 gesit.kes()
                 yaz("Google baglantisi kaldirildi; anahtarlar bu bilgisayarda kaldi.", "OK")
@@ -770,6 +768,7 @@ def aktar_menu(cfg, islem):
             for ad in adlar:
                 GIZLILER[ad] = os.environ[ad]
             yaz(f"{len(adlar)} anahtar tanimlandi: {', '.join(adlar)}", "OK")
+            google_otomatik(cfg)
         except Exception as e:
             yaz(f"HATA: {e}", "HATA")
 

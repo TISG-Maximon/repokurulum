@@ -344,12 +344,11 @@ $kG = New-Kart 'Google hesabi ile otomatik esitleme' 76 240
 $gDurum = New-Object System.Windows.Forms.Label; $gDurum.SetBounds(16, 40, 536, 40); $gDurum.ForeColor = $Renk.Soluk
 $gEtiket = New-Object System.Windows.Forms.Label; $gEtiket.Text = 'Gmail adresi:'; $gEtiket.SetBounds(16, 88, 100, 22); $gEtiket.ForeColor = $Renk.Yazi
 $gPosta = New-Object System.Windows.Forms.TextBox; $gPosta.SetBounds(118, 86, 434, 26)
-$bBagla = New-Dugme2 'Google ile baglan' 16 124 170 $true
-$bEsitle = New-Dugme2 'Simdi esitle' 194 124 130 $false
-$bKes = New-Dugme2 'Baglantiyi kes' 332 124 130 $false
+$bBagla = New-Dugme2 'Google ile baglan' 16 124 200 $true
+$bKes = New-Dugme2 'Baglantiyi kes' 224 124 150 $false
 $gNot = New-Object System.Windows.Forms.Label; $gNot.SetBounds(16, 168, 536, 62); $gNot.ForeColor = $Renk.Soluk
-$gNot.Text = "Baglaninca anahtarlar Google Drive'inin gizli uygulama klasorune yedeklenir. Yeni bilgisayarda ayni Gmail ile baglan ve sifreni gir: hepsi yuklenir. Sonra her acilista kendiliginden esitlenir."
-$kG.Controls.AddRange(@($gDurum, $gEtiket, $gPosta, $bBagla, $bEsitle, $bKes, $gNot))
+$gNot.Text = "Baglandigin anda esitleme baslar: anahtarlar Google Drive'inin gizli uygulama klasorune yedeklenir ya da oradan yuklenir. Sonra elle bir sey yapman gerekmez; acilista, kurulumdan sonra ve anahtar degisince kendiliginden esitlenir."
+$kG.Controls.AddRange(@($gDurum, $gEtiket, $gPosta, $bBagla, $bKes, $gNot))
 
 $kD = New-Kart 'Dosya ile aktarma (internetsiz)' 328 112
 $bDisa = New-Dugme2 'Disa aktar (bu bilgisayardan)' 16 46 260 $false
@@ -364,19 +363,19 @@ function Update-GoogleDurum {
     $d = Read-GoogleDurum
     if (-not (Get-GoogleIstemci)) {
         $gDurum.Text = "Google baglantisi bu kurulumda henuz ayarlanmamis (bir kez yapilir; docs\GOOGLE-KURULUM.md). Dosya ile aktarmayi kullanabilirsin."
-        $gDurum.ForeColor = $Renk.Soluk; foreach ($c in $bBagla, $bEsitle, $bKes, $gPosta) { $c.Enabled = $false }
+        $gDurum.ForeColor = $Renk.Soluk; foreach ($c in $bBagla, $bKes, $gPosta) { $c.Enabled = $false }
     } elseif ($d -and $d.yenileme) {
-        $gDurum.Text = "Bagli: $($d.eposta)`r`nAnahtarlar bu hesapla her acilista esitlenir."
+        $gDurum.Text = "Bagli: $($d.eposta)`r`nAnahtarlar bu hesapla otomatik esitlenir."
         $gDurum.ForeColor = $Renk.Yesil; $gPosta.Text = [string]$d.eposta
-        $bEsitle.Enabled = $true; $bKes.Enabled = $true; $bBagla.Text = 'Baska hesapla baglan'
+        $bKes.Enabled = $true; $bBagla.Text = 'Baska hesapla baglan'
     } else {
         $gDurum.Text = 'Bagli degil. Gmail adresini yaz ve baglan.'
-        $gDurum.ForeColor = $Renk.Soluk; $bEsitle.Enabled = $false; $bKes.Enabled = $false; $bBagla.Text = 'Google ile baglan'
+        $gDurum.ForeColor = $Renk.Soluk; $bKes.Enabled = $false; $bBagla.Text = 'Google ile baglan'
     }
 }
 function Invoke-Mesgul([scriptblock]$Is) {
     $form.UseWaitCursor = $true
-    foreach ($c in $bBagla, $bEsitle, $bKes, $bDisa, $bIce) { $c.Enabled = $false }
+    foreach ($c in $bBagla, $bKes, $bDisa, $bIce) { $c.Enabled = $false }
     [System.Windows.Forms.Application]::DoEvents()
     try { & $Is } catch { $sonuc.Text = 'HATA: ' + $_.Exception.Message }
     $form.UseWaitCursor = $false
@@ -397,12 +396,14 @@ $bBagla.add_Click({
         else { $sonuc.Text = "Baglandi: $($r.Eposta)`r`nBu bilgisayardaki $($r.Sayi) anahtar Google'a sifreli olarak yedeklendi.`r`nDiger bilgisayarda ayni Gmail ile baglanip ayni sifreyi gir." }
     }
 })
-$bEsitle.add_Click({
+function Invoke-OtoEsitle([string]$Onek) {
+    $d = Read-GoogleDurum
+    if (-not $d -or -not $d.yenileme -or -not (Get-GoogleIstemci)) { return }
     Invoke-Mesgul {
         $e = Sync-Google
-        $sonuc.Text = "Esitlendi: $($e.Eposta)`r`nAlinan: $(if ($e.Alinan) { $e.Alinan -join ', ' } else { 'yok' })`r`nGoogle'a gonderildi: $(if ($e.Gonderildi) { 'evet' } else { 'gerek yoktu' })  (toplam $($e.Sayi) anahtar)"
+        $sonuc.Text = $Onek + "Google ile esitlendi ($($e.Eposta)): alinan $(if ($e.Alinan) { $e.Alinan -join ', ' } else { 'yok' }), gonderilen $(if ($e.Gonderildi) { 'evet' } else { 'gerek yoktu' }); toplam $($e.Sayi) anahtar."
     }
-})
+}
 $bKes.add_Click({
     if ([System.Windows.Forms.MessageBox]::Show("Bu bilgisayarin Google baglantisi kaldirilsin mi?`r`nAnahtarlar bu bilgisayarda kalir; Google'daki yedek silinmez.", 'Anahtarlar', 'YesNo') -ne 'Yes') { return }
     Remove-Item -LiteralPath $GoogleDurumYolu -Force -ErrorAction SilentlyContinue
@@ -419,15 +420,18 @@ $bDisa.add_Click({
     Invoke-Mesgul { $a = Export-Anahtarlar $kd.FileName $s; $sonuc.Text = "Kaydedildi: $($kd.FileName)`r`n$($a.Count) anahtar: $($a -join ', ')`r`nDosyayi yeni bilgisayara tasi ve orada 'Ice aktar' de; sonra sil." }
 })
 $bIce.add_Click({
+    $script:IceSonuc = $null
     $ad = New-Object System.Windows.Forms.OpenFileDialog
     $ad.Filter = 'Repo Kurulum anahtar dosyasi (*.rka)|*.rka|Tum dosyalar|*.*'
     $ad.InitialDirectory = [Environment]::GetFolderPath('Desktop')
     if ($ad.ShowDialog() -ne 'OK') { return }
     $s = Read-Sifre 'Dosya sifresi' $false ''
     if (-not $s) { return }
-    Invoke-Mesgul { $a = Import-Anahtarlar $ad.FileName $s; $sonuc.Text = "$($a.Count) anahtar tanimlandi: $($a -join ', ')`r`nRepo Kurulum'da 'Durumu Yenile'ye bas; anahtar sorulmaz. Dosyayi artik silebilirsin." }
+    Invoke-Mesgul { $a = Import-Anahtarlar $ad.FileName $s; $script:IceSonuc = "$($a.Count) anahtar tanimlandi: $($a -join ', ')`r`nRepo Kurulum'da 'Durumu Yenile'ye bas; anahtar sorulmaz. Dosyayi artik silebilirsin.`r`n"; $sonuc.Text = $script:IceSonuc }
+    if ($script:IceSonuc) { Invoke-OtoEsitle $script:IceSonuc }
 })
 Update-GoogleDurum
+if ($env:REPOKURULUM_ARAYUZ_TEST -ne '1') { $form.add_Shown({ Invoke-OtoEsitle '' }) }
 if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') {
     $form.add_Shown({
         try {

@@ -197,12 +197,20 @@ if ($Kimlik) { Invoke-Kimlik $Kimlik; exit 0 }
 if ($GitKur) { Write-Output (Set-GitKimlik); exit 0 }
 if ($Yenile) { $y = @(Sync-Hesaplar); Write-Output ('Yeniden baglanan GitHub hesaplari: ' + $(if ($y) { $y -join ', ' } else { 'yok' })); exit 0 }
 
+function Start-GoogleEsitle {
+    $ak = Join-Path $env:LOCALAPPDATA 'RepoKurulum\app\installer\aktar.ps1'
+    if ((Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'RepoKurulum\google.json')) -and (Test-Path -LiteralPath $ak)) {
+        Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $ak + '"'), '-GoogleOtomatik')
+    }
+}
+
 if ($Liste) { Get-Hesaplar | ForEach-Object { '{0}  {1}' -f $_.Ad, $_.Kullanici }; exit 0 }
 if ($Sil) { Remove-Hesap $Sil; exit 0 }
 if ($Ekle) {
     $tok = $env:GITHUB_YENI_TOKEN
     if (-not $tok) { $g = Read-Host 'GitHub token' -AsSecureString; $tok = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($g)) }
     $s = Add-Hesap $Ekle $tok
+    if ($s -like 'OK:*') { Start-GoogleEsitle }
     Write-Output $s
     if ($s -like 'OK:*') { exit 0 } else { exit 1 }
 }
@@ -247,6 +255,7 @@ $bEkle.add_Click({
     if (-not $tTok.Text.Trim()) { $durum.Text = 'Token gir.'; return }
     $f.UseWaitCursor = $true; $durum.Text = 'Dogrulaniyor...'; [System.Windows.Forms.Application]::DoEvents()
     $durum.Text = Add-Hesap $tAd.Text $tTok.Text
+    if ($durum.Text -like 'OK:*') { Start-GoogleEsitle }
     $f.UseWaitCursor = $false
     if ($durum.Text -like 'OK:*') { $tTok.Text = ''; $tAd.Text = ''; $durum.Text += "  - Acik Claude pencerelerini yeniden acinca gorunur." }
     Update-Liste
