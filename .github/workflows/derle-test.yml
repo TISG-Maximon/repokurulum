@@ -907,6 +907,21 @@ jobs:
           $cikti = & { Get-Content .\bootstrap.ps1 -Raw | Invoke-Expression } *>&1 | Out-String
           Write-Host $cikti
           if ($cikti -notmatch 'Bitti\.') { Write-Host '::error::bootstrap basarisiz'; exit 1 }
+          if ($cikti -match 'not recognized|Beklenmeyen hata|yazilamadi|Cannot bind') { Write-Host '::error::bootstrap ile calismada hata var'; exit 1 }
+
+      - name: Pencere bootstrap gibi (scriptblock) baslatilinca hatasiz aciliyor mu
+        shell: powershell
+        timeout-minutes: 5
+        run: |
+          $env:REPOKURULUM_ARAYUZ_TEST = '1'
+          $u = "$PWD\installer\RepoKurulum.ps1"; $a = "$PWD\installer\bilesenler.json"
+          $komut = "& ([scriptblock]::Create([IO.File]::ReadAllText('$u', [Text.Encoding]::UTF8))) -Yapilandirma '$a'"
+          $c = & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -Command $komut 2>&1 | Out-String
+          $log = Get-ChildItem "$env:LOCALAPPDATA\RepoKurulum\logs\kurulum_*.log" | Sort-Object LastWriteTime | Select-Object -Last 1
+          $l = Get-Content $log.FullName -Raw
+          Write-Host $c; Write-Host $l
+          if ($l -notmatch 'ARAYUZ_OK') { Write-Host '::error::pencere acilmadi'; exit 1 }
+          if (($c + $l) -match 'not recognized|Beklenmeyen hata|Cannot bind|yazilamadi') { Write-Host '::error::scriptblock ile calismada hata var'; exit 1 }
 
       - name: Loglari topla
         if: always()

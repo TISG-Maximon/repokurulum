@@ -737,7 +737,7 @@ function Get-Bagimliliklarla([string[]]$Idler) {
 Update-EnvPath
 Write-Log "RepoKurulum $($Config.surum) - log: $LogFile"
 
-. (Join-Path $PSScriptRoot 'repolar.ps1')
+. (Join-Path $script:Kok 'installer\repolar.ps1')
 function Get-KuralDosyaYolu { return (Join-Path (Join-Path $env:USERPROFILE '.claude') ([string]$Config.kural_dosyasi).Replace('/', '\')) }
 function Write-KuralDosyasi {
     try {
