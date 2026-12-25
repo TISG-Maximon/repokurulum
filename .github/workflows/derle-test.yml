@@ -478,7 +478,7 @@ jobs:
           python scripts/repo_onerileri.py sina; if ($LASTEXITCODE -ne 0) { $hata += 'oneri betigi sinamasi' }
           python scripts/repo_onerileri.py kontrol; if ($LASTEXITCODE -ne 0) { $hata += 'repo-katalogu.json bozuk' }
           $sahte = Start-Process python -ArgumentList 'tests\github_sahte.py 8771' -PassThru -WindowStyle Hidden
-          Start-Sleep -Seconds 3
+          for ($n = 0; $n -lt 40; $n++) { try { Invoke-RestMethod http://127.0.0.1:8771/durum -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Seconds 1 } }
           $env:REPOKURULUM_GITHUB_TEST_URL = 'http://127.0.0.1:8771'
           $o1 = .\installer\RepoKurulum.ps1 -RepoEkle https://github.com/octocat/Hello-World.git -RepoIndir yok -RepoOner *>&1 | Out-String
           $env:GITHUB_PAT_B = 'ghp_yazabilir1234567890'
@@ -1181,7 +1181,7 @@ jobs:
           grep -q "### hello-world" ~/.claude/rules/repokurulum-arac-kurallari.md
           python3 -c "import json,os;d=json.load(open(os.path.expanduser('~/.claude/settings.json')));assert os.path.expanduser('~/ClaudeProjeler/repolar/hello-world') in d['permissions']['additionalDirectories']"
           python3 tests/github_sahte.py 8772 & SAHTE=$!
-          sleep 3
+          curl -s --retry 40 --retry-delay 1 --retry-connrefused --max-time 60 http://127.0.0.1:8772/durum
           REPOKURULUM_GITHUB_TEST_URL=http://127.0.0.1:8772 GITHUB_PAT_B=ghp_yazabilir1234567890 python3 "$K" --repo-oner hello-world | tee o1.txt
           grep -q "bildirildi: octocat/hello-world" o1.txt
           REPOKURULUM_GITHUB_TEST_URL=http://127.0.0.1:8772 python3 "$K" --repo-oner hello-world | grep -q "zaten onerilmis"
