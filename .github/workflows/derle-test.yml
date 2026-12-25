@@ -558,6 +558,57 @@ jobs:
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.claude\repokurulum-github.ps1" -Liste
           exit 0
 
+      - name: GitHub hesabi, claude komutu takilsa da baglanir (pencere donmaz)
+        shell: powershell
+        timeout-minutes: 10
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $hata = @()
+          $b = "$env:USERPROFILE\.claude\repokurulum-github.ps1"; $cj = "$env:USERPROFILE\.claude.json"
+          $asil = [IO.File]::ReadAllText($cj); $eskiPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          Add-Type -AssemblyName System.Web.Extensions
+          function Read-Cj { $a = New-Object System.Web.Script.Serialization.JavaScriptSerializer; $a.MaxJsonLength = [int]::MaxValue; return $a.DeserializeObject([IO.File]::ReadAllText($cj)) }
+          $ornek = '{"numStartups":7,"bos":[],"projects":{"C:/Users/Test":{"a":[]},"c:/users/test":{"b":1.5}},"mcpServers":{"ornek":{"type":"stdio","command":"x","args":["tek"],"env":{}}}}'
+          $sahte = Join-Path $env:RUNNER_TEMP 'sahte-claude'; New-Item -ItemType Directory -Force $sahte | Out-Null
+          $tok = 'ghp_takilmatesti1234567890'
+          $deg = @{ 'GITHUB_PAT_GITHUB_TAKILMA' = $tok; 'GITHUB_GIRIS_GITHUB_TAKILMA' = 'takilma'; 'GITHUB_MCP_GITHUB_TAKILMA' = 'github-takilma' }
+          [Environment]::SetEnvironmentVariable('Path', "$sahte;$eskiPath", 'User')
+          $durumlar = [ordered]@{
+            'hic bitmiyor' = "@echo off`r`nping -n 400 127.0.0.1 >nul`r`n"
+            'alt surec birakiyor' = "@echo off`r`nstart /b ping -n 400 127.0.0.1`r`nexit /b 0`r`n"
+          }
+          foreach ($ad in $durumlar.Keys) {
+            [IO.File]::WriteAllText("$sahte\claude.cmd", $durumlar[$ad]); [IO.File]::WriteAllText($cj, $ornek)
+            foreach ($k in $deg.Keys) { [Environment]::SetEnvironmentVariable($k, $deg[$k], 'User') }
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $o = Join-Path $env:RUNNER_TEMP 'yenile.txt'
+            $p = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$b`"", '-Yenile' -RedirectStandardOutput $o -PassThru -WindowStyle Hidden
+            if (-not $p.WaitForExit(120000)) { $hata += "${ad}: ekleme bitmedi"; Stop-Process -Id $p.Id -Force }
+            Write-Host "$ad : ekleme $([int]$sw.Elapsed.TotalSeconds) sn"
+            $j = Read-Cj
+            if (-not $j['mcpServers'].ContainsKey('github-takilma') -or $j['mcpServers']['github-takilma']['headers']['Authorization'] -cne "Bearer $tok") { $hata += "${ad}: hesap ayar dosyasina yazilmadi" }
+            if ($j['numStartups'] -ne 7 -or $j['projects'].Count -ne 2 -or -not $j['mcpServers'].ContainsKey('ornek') -or [IO.File]::ReadAllText($cj) -notmatch '"bos":\s*\[\]' -or [IO.File]::ReadAllText($cj) -notmatch '"args":\s*\["tek"\]') { $hata += "${ad}: ayar dosyasinin geri kalani bozuldu" }
+            $env:REPOKURULUM_ARAYUZ_TEST = '1'; $env:REPOKURULUM_TEST_SIL = 'github-takilma'
+            $sw.Restart(); $o = Join-Path $env:RUNNER_TEMP 'pencere.txt'
+            $p = Start-Process powershell.exe -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$b`"" -RedirectStandardOutput $o -PassThru
+            if (-not $p.WaitForExit(120000)) { $hata += "${ad}: pencere takildi"; Stop-Process -Id $p.Id -Force }
+            $env:REPOKURULUM_ARAYUZ_TEST = $null
+            $c = Get-Content $o -Raw; Write-Host "$ad : pencere $([int]$sw.Elapsed.TotalSeconds) sn"; Write-Host $c
+            if ($c -notmatch 'GH_EKLE Token gecersiz') { $hata += "${ad}: pencereden ekleme sonuc yazmadi" }
+            if ($c -notmatch 'GH_SIL Silindi: github-takilma') { $hata += "${ad}: pencereden silme calismadi" }
+            if ((Read-Cj)['mcpServers'].ContainsKey('github-takilma')) { $hata += "${ad}: hesap silinmedi" }
+            Get-Process ping -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
+          [IO.File]::WriteAllText($cj, '{ bozuk')
+          $c = & powershell -NoProfile -ExecutionPolicy Bypass -File $b -Sil github-takilma | Out-String; Write-Host $c
+          if ($c -notmatch 'okunamiyor' -or [IO.File]::ReadAllText($cj) -cne '{ bozuk') { $hata += 'bozuk ayar dosyasi bildirilmedi ya da degistirildi' }
+          [Environment]::SetEnvironmentVariable('Path', $eskiPath, 'User')
+          foreach ($k in $deg.Keys) { [Environment]::SetEnvironmentVariable($k, $null, 'User') }
+          [IO.File]::WriteAllText($cj, $asil)
+          Get-Content "$env:LOCALAPPDATA\RepoKurulum\logs\github-hesap.log" -Tail 25 | Write-Host
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+
       - name: GitHub hesabi otomatik secimi (git kimlik yardimcisi, pencere yok)
         shell: powershell
         env:

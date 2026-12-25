@@ -14,15 +14,92 @@ function Get-DuzAd([string]$s) {
     $t = $t.Replace([string][char]0x00E7, 'c').Replace([string][char]0x011F, 'g').Replace([string][char]0x0131, 'i').Replace([string][char]0x00F6, 'o').Replace([string][char]0x015F, 's').Replace([string][char]0x00FC, 'u')
     return (($t -replace '[^a-z0-9_-]+', '-').Trim('-'))
 }
+function New-JsonAraci {
+    Add-Type -AssemblyName System.Web.Extensions
+    $a = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $a.MaxJsonLength = [int]::MaxValue
+    $a.RecursionLimit = 512
+    return $a
+}
+function Read-ClaudeSunuculari {
+    $script:JsonHatasi = ''
+    $sonuc = @{}
+    if (-not (Test-Path -LiteralPath $JsonYolu)) { return $sonuc }
+    for ($i = 0; $i -lt 5; $i++) {
+        try {
+            $metin = [IO.File]::ReadAllText($JsonYolu)
+            if (-not $metin.Trim()) { $script:JsonHatasi = ''; return $sonuc }
+            $j = (New-JsonAraci).DeserializeObject($metin)
+            $script:JsonHatasi = ''
+            if ($j.ContainsKey('mcpServers') -and $j['mcpServers']) {
+                foreach ($ad in @($j['mcpServers'].Keys)) { $sonuc[[string]$ad] = $j['mcpServers'][$ad] }
+            }
+            return $sonuc
+        } catch { $script:JsonHatasi = $_.Exception.Message; Start-Sleep -Milliseconds 300 }
+    }
+    return $sonuc
+}
+function Get-McpBaslik([string]$Mcp) {
+    $t = Read-ClaudeSunuculari
+    if (-not $t.ContainsKey($Mcp)) { return $null }
+    try { return [string]$t[$Mcp]['headers']['Authorization'] } catch { return '' }
+}
+function Set-ClaudeSunucusu([string]$Mcp, [string]$Token) {
+    try {
+        $a = New-JsonAraci
+        $metin = ''
+        if (Test-Path -LiteralPath $JsonYolu) { $metin = [IO.File]::ReadAllText($JsonYolu) }
+        if (-not $metin.Trim()) { $metin = '{}' }
+        $j = $a.DeserializeObject($metin)
+        $adet = $j.Count
+        if (-not $j.ContainsKey('mcpServers') -or -not $j['mcpServers']) { $j['mcpServers'] = $a.DeserializeObject('{}') }
+        if ($Token) { $j['mcpServers'][$Mcp] = $a.DeserializeObject('{"type":"http","url":"' + $McpUrl + '","headers":{"Authorization":"Bearer ' + $Token + '"}}') }
+        else { [void]$j['mcpServers'].Remove($Mcp) }
+        $yeni = $a.Serialize($j)
+        if ($a.DeserializeObject($yeni).Count -lt $adet) { return 'yeni icerik eksik cikti, dosyaya dokunulmadi' }
+        $gecici = $JsonYolu + '.repokurulum.tmp'
+        [IO.File]::WriteAllText($gecici, $yeni, $Utf8)
+        if (Test-Path -LiteralPath $JsonYolu) { [IO.File]::Replace($gecici, $JsonYolu, $JsonYolu + '.repokurulum.bak') }
+        else { [IO.File]::Move($gecici, $JsonYolu) }
+        return ''
+    } catch { return $_.Exception.Message }
+}
+function Invoke-ClaudeMcp([string]$Argumanlar) {
+    if ($script:ClaudeTakildi) { return 124 }
+    $cmd = $env:ComSpec; if (-not $cmd) { $cmd = 'cmd.exe' }
+    $r = Invoke-Komut $cmd ('/d /c claude mcp ' + $Argumanlar) '' 20
+    if ($r.Kod -eq 124) { $script:ClaudeTakildi = $true; Write-Adim 'claude komutu 20 sn cevap vermedi; ayar dosyasina dogrudan yaziliyor' }
+    return $r.Kod
+}
+function Add-McpKaydi([string]$Mcp, [string]$Token) {
+    $istenen = 'Bearer ' + $Token
+    $eski = Get-McpBaslik $Mcp
+    if ($script:JsonHatasi) { Write-Adim ('.claude.json okunamadi: ' + $script:JsonHatasi); return "Claude ayar dosyasi okunamiyor ($JsonYolu): $($script:JsonHatasi)" }
+    if ($eski -ceq $istenen) { return '' }
+    if ($null -ne $eski) { [void](Invoke-ClaudeMcp "remove $Mcp -s user") }
+    [void](Invoke-ClaudeMcp "add -s user --transport http $Mcp $McpUrl -H `"Authorization: Bearer $Token`"")
+    if ((Get-McpBaslik $Mcp) -ceq $istenen) { return '' }
+    $h = Set-ClaudeSunucusu $Mcp $Token
+    if ($h) { return $h }
+    if ((Get-McpBaslik $Mcp) -ceq $istenen) { return '' }
+    return 'kayit yazildi ama dogrulanamadi'
+}
+function Remove-McpKaydi([string]$Mcp) {
+    $eski = Get-McpBaslik $Mcp
+    if ($script:JsonHatasi) { return "Claude ayar dosyasi okunamiyor ($JsonYolu): $($script:JsonHatasi)" }
+    if ($null -eq $eski) { return '' }
+    [void](Invoke-ClaudeMcp "remove $Mcp -s user")
+    if ($null -eq (Get-McpBaslik $Mcp)) { return '' }
+    return (Set-ClaudeSunucusu $Mcp '')
+}
 function Get-Hesaplar {
     $sonuc = @()
-    if (-not (Test-Path -LiteralPath $JsonYolu)) { return $sonuc }
-    try { $j = [IO.File]::ReadAllText($JsonYolu) | ConvertFrom-Json } catch { return $sonuc }
-    if (-not $j.mcpServers) { return $sonuc }
-    foreach ($p in $j.mcpServers.PSObject.Properties) {
-        if ($p.Name -match '^github(-|$)' -and [string]$p.Value.url -like '*githubcopilot.com*') {
-            $giris = [Environment]::GetEnvironmentVariable(('GITHUB_GIRIS_' + ($p.Name -replace '[^A-Za-z0-9]', '_').ToUpper()), 'User')
-            $sonuc += [pscustomobject]@{ Ad = $p.Name; Kullanici = [string]$giris }
+    $t = Read-ClaudeSunuculari
+    foreach ($ad in @($t.Keys | Sort-Object)) {
+        $url = ''; try { $url = [string]$t[$ad]['url'] } catch { }
+        if ($ad -match '^github(-|$)' -and $url -like '*githubcopilot.com*') {
+            $giris = [Environment]::GetEnvironmentVariable(('GITHUB_GIRIS_' + ($ad -replace '[^A-Za-z0-9]', '_').ToUpper()), 'User')
+            $sonuc += [pscustomobject]@{ Ad = $ad; Kullanici = [string]$giris }
         }
     }
     return $sonuc
@@ -49,8 +126,11 @@ function Invoke-Komut([string]$Dosya, [string]$Argumanlar, [string]$Girdi = '', 
         try { & taskkill.exe /T /F /PID $p.Id 2>&1 | Out-Null } catch { }
         return [pscustomobject]@{ Kod = 124; Cikti = "zaman asimi ($Sure sn)" }
     }
-    $p.WaitForExit()
-    return [pscustomobject]@{ Kod = $p.ExitCode; Cikti = ([string]$o.Result + [string]$e.Result) }
+    try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($o, $e), 3000) } catch { }
+    $c = ''
+    if ($o.IsCompleted) { $c += [string]$o.Result }
+    if ($e.IsCompleted) { $c += [string]$e.Result }
+    return [pscustomobject]@{ Kod = $p.ExitCode; Cikti = $c }
 }
 function Test-Token([string]$Token) {
     try {
@@ -72,10 +152,8 @@ function Add-Hesap([string]$Ad, [string]$Token) {
     [Environment]::SetEnvironmentVariable('GITHUB_GIRIS_' + $anahtar, $login, 'User')
     [Environment]::SetEnvironmentVariable('GITHUB_MCP_' + $anahtar, $mcp, 'User')
     Write-Adim "Hesap kaydedildi ($login); Claude'a MCP sunucusu ekleniyor: $mcp"
-    $cmd = $env:ComSpec; if (-not $cmd) { $cmd = 'cmd.exe' }
-    [void](Invoke-Komut $cmd "/d /c claude mcp remove $mcp -s user" '' 90)
-    $r = Invoke-Komut $cmd "/d /c claude mcp add -s user --transport http $mcp $McpUrl -H `"Authorization: Bearer $Token`"" '' 120
-    if ($r.Kod -ne 0) { Write-Adim "MCP eklenemedi (kod $($r.Kod))"; return ("Hesap kaydedildi ama Claude'a eklenemedi: " + ([string]$r.Cikti).Trim() + ' - Repo Kurulum''u yeniden acip tekrar dene.') }
+    $h = Add-McpKaydi $mcp $Token
+    if ($h) { Write-Adim "MCP eklenemedi: $h"; return "Hesap kaydedildi ama Claude'a eklenemedi: $h" }
     if (Get-Command gh -ErrorAction SilentlyContinue) {
         Write-Adim 'gh komutuna ekleniyor'
         $g = Invoke-Komut ((Get-Command gh | Select-Object -First 1).Source) 'auth login --with-token --hostname github.com' ($Token + "`n") 60
@@ -87,11 +165,15 @@ function Add-Hesap([string]$Ad, [string]$Token) {
     return "OK: $mcp -> $login"
 }
 function Remove-Hesap([string]$Mcp) {
-    & cmd /d /c "claude mcp remove $Mcp -s user" 2>&1 | Out-Null
+    if ($Mcp -notmatch '^github(-[A-Za-z0-9_-]+)?$') { return "Gecersiz hesap adi: $Mcp" }
+    Write-Adim "Siliniyor: $Mcp"
+    $h = Remove-McpKaydi $Mcp
+    if ($h) { Write-Adim "Silinemedi: $h"; return "Silinemedi: $h" }
     $anahtar = ($Mcp -replace '[^A-Za-z0-9]', '_').ToUpper()
     [Environment]::SetEnvironmentVariable('GITHUB_PAT_' + $anahtar, $null, 'User')
     [Environment]::SetEnvironmentVariable('GITHUB_GIRIS_' + $anahtar, $null, 'User')
     [Environment]::SetEnvironmentVariable('GITHUB_MCP_' + $anahtar, $null, 'User')
+    Write-Adim "Silindi: $Mcp"
     return "Silindi: $Mcp"
 }
 
@@ -222,9 +304,8 @@ function Sync-Hesaplar {
         if (-not (Test-TokenBicimi $tok)) { continue }
         $gercek = Test-Token $tok
         if ($gercek -and [string]$ortam['GITHUB_GIRIS_' + $anahtar] -cne $gercek) { [Environment]::SetEnvironmentVariable('GITHUB_GIRIS_' + $anahtar, $gercek, 'User') }
-        & cmd /d /c "claude mcp remove $mcp -s user" 2>&1 | Out-Null
-        & cmd /d /c "claude mcp add -s user --transport http $mcp $McpUrl -H `"Authorization: Bearer $tok`"" 2>&1 | Out-Null
-        if ($LASTEXITCODE -eq 0) { $sonuc += $mcp }
+        $h = Add-McpKaydi $mcp $tok
+        if ($h) { Write-Adim "$mcp baglanamadi: $h" } else { $sonuc += $mcp }
     }
     Set-GitKimlik | Out-Null
     return $sonuc
@@ -242,7 +323,12 @@ function Start-GoogleEsitle {
 }
 
 if ($Liste) { Get-Hesaplar | ForEach-Object { '{0}  {1}' -f $_.Ad, $_.Kullanici }; exit 0 }
-if ($Sil) { Remove-Hesap $Sil; exit 0 }
+if ($Sil) {
+    $script:AdimYaz = [bool]$env:REPOKURULUM_ADIM_YAZ
+    $s = Remove-Hesap $Sil
+    Write-Output $s
+    if ($s -like 'Silindi:*') { exit 0 } else { exit 1 }
+}
 if ($Ekle) {
     $script:AdimYaz = [bool]$env:REPOKURULUM_ADIM_YAZ
     $tok = $env:GITHUB_YENI_TOKEN
@@ -287,21 +373,28 @@ $bKapat = New-Object System.Windows.Forms.Button; $bKapat.Text = 'Kapat'; $bKapa
 $durum = New-Object System.Windows.Forms.Label; $durum.SetBounds(12, 484, 580, 60)
 function Update-Liste {
     $lv.Items.Clear()
-    foreach ($h in (Get-Hesaplar)) { $it = New-Object System.Windows.Forms.ListViewItem($h.Ad); [void]$it.SubItems.Add($h.Kullanici); [void]$lv.Items.Add($it) }
+    $hesaplar = @(Get-Hesaplar)
+    foreach ($h in $hesaplar) { $it = New-Object System.Windows.Forms.ListViewItem($h.Ad); [void]$it.SubItems.Add($h.Kullanici); [void]$lv.Items.Add($it) }
+    if ($script:JsonHatasi) { $durum.Text = "Claude ayar dosyasi okunamiyor ($JsonYolu): " + $script:JsonHatasi; return }
+    $ortam = [Environment]::GetEnvironmentVariables('User')
+    foreach ($ad in @($ortam.Keys | Where-Object { $_ -match '^GITHUB_MCP_' } | Sort-Object)) {
+        $mcp = [string]$ortam[$ad]
+        if (@($hesaplar | ForEach-Object { $_.Ad }) -contains $mcp) { continue }
+        $it = New-Object System.Windows.Forms.ListViewItem($mcp)
+        [void]$it.SubItems.Add([string]$ortam[($ad -replace '^GITHUB_MCP_', 'GITHUB_GIRIS_')] + "  (Claude'a bagli degil)")
+        [void]$lv.Items.Add($it)
+    }
 }
-$bEkle.add_Click({
-    if (-not $tTok.Text.Trim()) { $durum.Text = 'Token gir.'; return }
-    $adMetin = Get-DuzAd $tAd.Text
-    if (-not $adMetin) { $adMetin = '@oto' }
+function Invoke-ArkaPlan([string]$ArgMetni, [string]$Token) {
     $bEkle.Enabled = $false; $bSil.Enabled = $false; $f.UseWaitCursor = $true; $durum.Text = 'Basliyor...'
     $betik = $script:BuBetik
     if (-not $betik) { $betik = Join-Path $env:USERPROFILE '.claude\repokurulum-github.ps1' }
-    $psi = New-Object System.Diagnostics.ProcessStartInfo('powershell.exe', ('-NoProfile -ExecutionPolicy Bypass -File "' + $betik + '" -Ekle "' + $adMetin + '"'))
+    $psi = New-Object System.Diagnostics.ProcessStartInfo('powershell.exe', ('-NoProfile -ExecutionPolicy Bypass -File "' + $betik + '" ' + $ArgMetni))
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
-    $psi.EnvironmentVariables['GITHUB_YENI_TOKEN'] = $tTok.Text.Trim()
+    if ($Token) { $psi.EnvironmentVariables['GITHUB_YENI_TOKEN'] = $Token }
     $psi.EnvironmentVariables['REPOKURULUM_ADIM_YAZ'] = '1'
-    $sonuc = ''
+    $sonuc = ''; $adim = 'Basliyor'; $durdu = $false
     try {
         $p = [System.Diagnostics.Process]::Start($psi)
         try { $p.StandardInput.Close() } catch { }
@@ -309,38 +402,62 @@ $bEkle.add_Click({
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $satirlar = New-Object System.Collections.Generic.List[string]
         $okuma = $p.StandardOutput.ReadLineAsync()
-        while ($sw.Elapsed.TotalSeconds -lt 300) {
+        $bitti = 0
+        while ($true) {
             if ($okuma.IsCompleted) {
                 $satir = $okuma.Result
                 if ($null -eq $satir) { break }
                 $satirlar.Add($satir)
-                if ($satir -like 'ADIM *') { $durum.Text = $satir.Substring(5) + ' ...' }
+                if ($satir -like 'ADIM *') { $adim = $satir.Substring(5) }
                 $okuma = $p.StandardOutput.ReadLineAsync()
                 continue
             }
+            if ($p.HasExited) { $bitti++; if ($bitti -gt 15) { break } }
+            if ($sw.Elapsed.TotalSeconds -gt 240) { $durdu = $true; break }
+            $durum.Text = '{0} ... ({1} sn)' -f $adim, [int]$sw.Elapsed.TotalSeconds
             [System.Windows.Forms.Application]::DoEvents()
             Start-Sleep -Milliseconds 100
         }
-        if (-not $p.HasExited -and -not $p.WaitForExit(2000)) {
+        if ($durdu) {
             try { & taskkill.exe /T /F /PID $p.Id 2>&1 | Out-Null } catch { }
-            $sonuc = 'Islem 5 dakikada bitmedi ve durduruldu. Son adim: ' + $durum.Text + '  Ayrinti: ' + $script:GhLog
+            $sonuc = "Islem 4 dakikada bitmedi ve durduruldu. Son adim: $adim  Ayrinti: $($script:GhLog)"
         } else {
             $sonuc = (@($satirlar | Where-Object { $_ -notlike 'ADIM *' }) -join ' ').Trim()
-            if (-not $sonuc) { $sonuc = ([string]$hata.Result).Trim() }
+            if (-not $sonuc -and $hata.Wait(2000)) { $sonuc = ([string]$hata.Result).Trim() }
+            if (-not $sonuc) { $sonuc = "Sonuc alinamadi. Son adim: $adim  Ayrinti: $($script:GhLog)" }
         }
     } catch { $sonuc = 'Baslatilamadi: ' + $_.Exception.Message }
-    $durum.Text = $sonuc
     $f.UseWaitCursor = $false; $bEkle.Enabled = $true; $bSil.Enabled = $true
-    if ($durum.Text -like 'OK:*') { $tTok.Text = ''; $tAd.Text = ''; $durum.Text += "  - Acik Claude pencerelerini yeniden acinca gorunur." }
     Update-Liste
+    $durum.Text = $sonuc
+    return $sonuc
+}
+$bEkle.add_Click({
+    if (-not $tTok.Text.Trim()) { $durum.Text = 'Token gir.'; return }
+    $adMetin = Get-DuzAd $tAd.Text
+    if (-not $adMetin) { $adMetin = '@oto' }
+    $sonuc = Invoke-ArkaPlan ('-Ekle "' + $adMetin + '"') $tTok.Text.Trim()
+    if ($sonuc -like 'OK:*') { $tTok.Text = ''; $tAd.Text = ''; $durum.Text = $sonuc + "  - Acik Claude pencerelerini yeniden acinca gorunur." }
 })
 $bSil.add_Click({
     if ($lv.SelectedItems.Count -eq 0) { $durum.Text = 'Listeden bir hesap sec.'; return }
-    $durum.Text = Remove-Hesap $lv.SelectedItems[0].Text
-    Update-Liste
+    $mcp = [string]$lv.SelectedItems[0].Text
+    if ($mcp -notmatch '^github(-[A-Za-z0-9_-]+)?$') { $durum.Text = "Gecersiz hesap adi: $mcp"; return }
+    [void](Invoke-ArkaPlan ('-Sil "' + $mcp + '"') '')
 })
 $f.Controls.AddRange(@($bilgi, $lv, $e1, $tAd, $e2, $tTok, $link, $izin, $bEkle, $bSil, $bKapat, $durum))
 $f.CancelButton = $bKapat
 Update-Liste
 Set-GitKimlik | Out-Null
+if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') {
+    $f.add_Shown({
+        $tAd.Text = 'arayuz'; $tTok.Text = 'ghp_gecersiz1234567890'
+        $bEkle.PerformClick()
+        [Console]::WriteLine('GH_EKLE ' + $durum.Text)
+        foreach ($it in $lv.Items) { if ($it.Text -eq $env:REPOKURULUM_TEST_SIL) { $it.Selected = $true } }
+        $bSil.PerformClick()
+        [Console]::WriteLine('GH_SIL ' + $durum.Text)
+        $f.Close()
+    })
+}
 [void]$f.ShowDialog()
