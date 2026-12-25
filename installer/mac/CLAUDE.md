@@ -4,8 +4,8 @@ Amaç: Mac'te `bilesenler.json`'daki bileşenleri Terminal menüsüyle kurmak.
 ## İçerik
 - `aktar.py` — `.rka` şifreleme/çözme (Windows `aktar.ps1` ile aynı biçim)
 - `google.py` — Google girişi (tarayıcı + 127.0.0.1 geri dönüş, PKCE), Drive `appDataFolder`, `~/.repokurulum/google.json`
-- `repolar.py` — Repolarım (`~/.repokurulum/repolarim.json`): ekle, indir/güncelle, kaldır, içerik, `additionalDirectories` eşitleme, kurallar bölümü (Windows `repolar.ps1` ile aynı mantık)
-- `kurulum.py` — menü, adım çalıştırıcı, kontrol, gizli anahtar sorma, anahtar aktarma, Google eşitleme ve Repolarım (`g`/`i`/`d`/`r`, `--repo-ekle`, `--repo-sil`, `--repo-listele`, `--google-bagla`, `--google-otomatik`, `--disa-aktar`, `--ice-aktar`, `--goster`; açılışta ve kurulum sonunda otomatik eşitler), araç seçim kurallarını `~/.claude/rules` dosyasına yazma
+- `repolar.py` — Repolarım (`~/.repokurulum/repolarim.json`): ekle, indir/güncelle, kaldır, içerik, `additionalDirectories` eşitleme, kurallar bölümü, `oner` ile GitHub'a öneri ve `repo-katalogu.json`'dan amaç/talimat (Windows `repolar.ps1` ile aynı mantık)
+- `kurulum.py` — menü, adım çalıştırıcı, kontrol, gizli anahtar sorma, anahtar aktarma, Google eşitleme ve Repolarım (`g`/`i`/`d`/`r`, `--repo-ekle`, `--repo-oner`, `--repo-sil`, `--repo-listele`, `--google-bagla`, `--google-otomatik`, `--disa-aktar`, `--ice-aktar`, `--goster`; açılışta ve kurulum sonunda otomatik eşitler), araç seçim kurallarını `~/.claude/rules` dosyasına yazma
 
 ## Kurallar
 - Windows'a özel bileşenler `MAC_YOK`'ta; platforma göre farklı kurulanlar (git, node, uv, chrome, ffmpeg, claude, piper-tts, gemini-ses) `MAC_OZEL`'de. Yeni Windows'a özel bileşen eklenirse buraya da yazılır.

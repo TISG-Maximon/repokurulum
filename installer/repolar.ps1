@@ -14,6 +14,60 @@ function Save-RepoVerisi($V) {
     New-Item -ItemType Directory -Force -Path (Split-Path $script:RepoDosyasi) | Out-Null
     [IO.File]::WriteAllText($script:RepoDosyasi, ($V | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
 }
+function Get-RepoKimligi([string]$Url) {
+    if ($Url -match '^(?:https://(?:www\.)?github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100}?)(?:\.git)?/?$') { return ($Matches[1] + '/' + $Matches[2]).ToLower() }
+    return ''
+}
+function Get-KatalogKaydi([string]$Url) {
+    if ($null -eq $script:RepoKatalogu) {
+        $script:RepoKatalogu = @{}
+        try { foreach ($x in @(([IO.File]::ReadAllText((Join-Path $script:Kok 'installer\repo-katalogu.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json).repolar)) { if ($x) { $script:RepoKatalogu[[string]$x.repo] = $x } } } catch { }
+    }
+    $k = Get-RepoKimligi $Url
+    if ($k -and $script:RepoKatalogu.ContainsKey($k)) { return $script:RepoKatalogu[$k] }
+    return $null
+}
+function Get-RepoTalimati($R) {
+    if ($R.talimat) { return [string]$R.talimat }
+    $x = Get-KatalogKaydi $R.url
+    if ($x -and $x.nasil) { return [string]$x.nasil }
+    return ''
+}
+function Send-RepoOnerisi($R) {
+    $k = Get-RepoKimligi $R.url
+    if (-not $k) { Write-Log 'Oneri gonderilmedi: yalniz GitHub repolari onerilir.'; return }
+    if (Get-KatalogKaydi $R.url) { return }
+    $api = 'https://api.github.com'
+    if ($env:REPOKURULUM_GITHUB_TEST_URL -match '^http://127\.0\.0\.1:\d{2,5}$') { $api = $env:REPOKURULUM_GITHUB_TEST_URL }
+    $bas = @{ 'User-Agent' = 'repokurulum'; Accept = 'application/vnd.github+json' }
+    try { $b = Invoke-RestMethod -Uri "$api/repos/$k" -Headers $bas -TimeoutSec 8 } catch { $b = $null }
+    if (-not $b -or $b.private -ne $false) { Write-Log "Oneri gonderilmedi: $k herkese acik degil ya da dogrulanamadi."; return }
+    $depo = 'TISG-Maximon/repokurulum'; $baslik = "[repo-oneri] $k"
+    $govde = "Repo Kurulum > Repolarim ile eklendi: https://github.com/$k"
+    try {
+        $var = @(Invoke-RestMethod -Uri "$api/repos/$depo/issues?state=all&per_page=100" -Headers $bas -TimeoutSec 8 | ForEach-Object { $_ } | Where-Object { [string]$_.title -eq $baslik })
+        if ($var.Count -gt 0) { Write-Log "Bu repo zaten onerilmis: $k" 'OK'; return }
+    } catch { }
+    $gorulen = @{}
+    foreach ($kapsam in 'User', 'Process') {
+        $o = [Environment]::GetEnvironmentVariables($kapsam)
+        foreach ($ad in @($o.Keys | Where-Object { $_ -match '^GITHUB_PAT(_.+)?$' } | Sort-Object)) {
+            $tok = [string]$o[$ad]
+            if ($tok -cnotmatch '^(ghp_|gho_|ghu_|github_pat_)[A-Za-z0-9_.-]{10,2048}$' -or $gorulen.ContainsKey($tok)) { continue }
+            $gorulen[$tok] = $true
+            try {
+                $h = $bas.Clone(); $h.Authorization = "Bearer $tok"
+                $r2 = Invoke-RestMethod -Method Post -Uri "$api/repos/$depo/issues" -Headers $h -ContentType 'application/json' -TimeoutSec 8 -Body (@{ title = $baslik; body = $govde } | ConvertTo-Json)
+                Write-Log "Repo GitHub'a bildirildi: $k ($($r2.html_url))" 'OK'
+                return
+            } catch { }
+        }
+    }
+    $url = "https://github.com/$depo/issues/new?title=" + [Uri]::EscapeDataString($baslik) + '&body=' + [Uri]::EscapeDataString($govde)
+    if ($env:REPOKURULUM_TARAYICI -eq 'yok' -or $api -ne 'https://api.github.com') { Write-Log "ONERI_SAYFASI $url"; return }
+    Write-Log "Kayitli token'larla bildirilemedi; tarayicida hazir sayfa aciliyor. 'Submit new issue' / 'Create' dugmesine bas." 'UYARI'
+    Start-Process $url
+}
 function Test-RepoUrl([string]$Url) {
     return ($Url -cmatch '^(https://[A-Za-z0-9.-]+(:\d+)?/[A-Za-z0-9._~/-]+|git@[A-Za-z0-9.-]+:[A-Za-z0-9._~/-]+|ssh://[A-Za-z0-9@._~:/-]+)$' -and $Url -notmatch '\s')
 }
@@ -101,7 +155,11 @@ function Get-RepoKuralBolumu {
         $s.Add('- Klasor: `' + $r.klasor + '` (' + $durum + ')')
         $s.Add('- Kaynak: ' + $r.url + $(if ($r.dal) { ' (dal: ' + $r.dal + ')' } else { '' }))
         $s.Add('- Erisim: ' + $(if ($erisim) { $erisim -join ', ' } else { 'kapali' }))
-        $s.Add('- Nasil kullanilacak: ' + $(if ($r.talimat) { ([string]$r.talimat -replace '\s*\r?\n\s*', ' ') } else { 'talimat yok; yalniz oku.' }))
+        $kat = Get-KatalogKaydi $r.url
+        if ($kat -and $kat.amac) { $s.Add('- Amac: ' + [string]$kat.amac) }
+        if ($kat -and $kat.durum -ne 'incelendi' -and $kat.not) { $s.Add('- Dikkat: ' + [string]$kat.not) }
+        $tal = Get-RepoTalimati $r
+        $s.Add('- Nasil kullanilacak: ' + $(if ($tal) { ($tal -replace '\s*\r?\n\s*', ' ') } else { 'talimat yok; yalniz oku.' }))
         $s.Add('')
     }
     return (($s -join "`n").TrimEnd() + "`n")
@@ -109,7 +167,10 @@ function Get-RepoKuralBolumu {
 function Get-RepoIcerik($R) {
     $s = New-Object System.Collections.Generic.List[string]
     $s.Add("Repo: $($R.ad)"); $s.Add("Kaynak: $($R.url)"); $s.Add("Klasor: $($R.klasor)")
-    $s.Add("Talimat: $(if ($R.talimat) { $R.talimat } else { '(yok)' })"); $s.Add('')
+    $kat = Get-KatalogKaydi $R.url
+    if ($kat) { $s.Add("Amac: $($kat.amac)"); if ($kat.not) { $s.Add("Inceleme notu ($($kat.durum)): $($kat.not)") } }
+    $tal = Get-RepoTalimati $R
+    $s.Add("Talimat: $(if ($tal) { $tal } else { '(yok)' })"); $s.Add('')
     if (-not (Test-Path -LiteralPath (Join-Path $R.klasor '.git'))) { $s.Add('Henuz indirilmedi. Indir / Guncelle ile indir.'); return ($s -join "`r`n") }
     if (Get-Command git -ErrorAction SilentlyContinue) {
         $son = & git -C $R.klasor log -1 '--format=%h  %ad  %an%n%s' '--date=short' 2>$null
@@ -228,7 +289,7 @@ function Show-RepoEkle($R) {
     New-E 'Indirilecegi klasor:' 124
     $tKl = New-Object System.Windows.Forms.TextBox; $tKl.SetBounds(16, 146, 500, 26); $f.Controls.Add($tKl)
     $bKl = New-Object System.Windows.Forms.Button; $bKl.Text = 'Sec...'; $bKl.SetBounds(524, 145, 100, 28); Set-DugmeStili $bKl ''; $f.Controls.Add($bKl)
-    New-E "Claude bu repoyu nasil kullansin? (sablon sec ya da kendin yaz)" 182
+    New-E "Claude bu repoyu nasil kullansin? (bos birakirsan inceleme sonrasi dolar)" 182
     $cmb = New-Object System.Windows.Forms.ComboBox; $cmb.DropDownStyle = 'DropDownList'; $cmb.SetBounds(16, 204, 608, 26)
     [void]$cmb.Items.Add('(sablon sec)'); foreach ($sb in @($Config.repo_sablonlari)) { [void]$cmb.Items.Add([string]$sb.ad) }; $cmb.SelectedIndex = 0
     $f.Controls.Add($cmb)
@@ -236,6 +297,7 @@ function Show-RepoEkle($R) {
     $cC = New-Object System.Windows.Forms.CheckBox; $cC.Text = 'Claude erissin'; $cC.Checked = $true; $cC.SetBounds(16, 356, 160, 24); $f.Controls.Add($cC)
     $cG = New-Object System.Windows.Forms.CheckBox; $cG.Text = 'GLM erissin'; $cG.Checked = $true; $cG.SetBounds(186, 356, 160, 24); $f.Controls.Add($cG)
     $cI = New-Object System.Windows.Forms.CheckBox; $cI.Text = 'Kaydedince indir'; $cI.Checked = $true; $cI.SetBounds(356, 356, 200, 24); $f.Controls.Add($cI)
+    $cO = New-Object System.Windows.Forms.CheckBox; $cO.Text = "Repo Kurulum'a oner (acik reponun adresi GitHub'da herkese gorunur bildirilir)"; $cO.Checked = -not $R; $cO.SetBounds(16, 384, 608, 24); $f.Controls.Add($cO)
     $ok = New-Object System.Windows.Forms.Button; $ok.Text = 'Kaydet'; $ok.SetBounds(420, 420, 100, 34); Set-DugmeStili $ok 'ana'
     $ip = New-Object System.Windows.Forms.Button; $ip.Text = 'Vazgec'; $ip.SetBounds(526, 420, 98, 34); Set-DugmeStili $ip ''; $ip.DialogResult = 'Cancel'
     $f.Controls.AddRange(@($ok, $ip)); $f.CancelButton = $ip
@@ -248,7 +310,7 @@ function Show-RepoEkle($R) {
     $ok.add_Click({
         try {
             $script:RepoEkleSonuc = Add-Repo $tUrl.Text $tAd.Text $tTal.Text $cC.Checked $cG.Checked $tKl.Text.Trim() $tDal.Text.Trim()
-            $script:RepoEkleIndir = $cI.Checked
+            $script:RepoEkleIndir = $cI.Checked; $script:RepoEkleOner = $cO.Checked
             $f.DialogResult = 'OK'; $f.Close()
         } catch { [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Repo') | Out-Null }
     })
@@ -265,7 +327,8 @@ function Update-RepoListesi {
         [void]$it.SubItems.Add($(if ($var) { 'Indirildi' } else { 'Indirilmedi' }))
         [void]$it.SubItems.Add($(if ($erisim) { $erisim -join ' + ' } else { 'kapali' }))
         [void]$it.SubItems.Add([string]$r.klasor)
-        [void]$it.SubItems.Add([string]$r.talimat)
+        $kat = Get-KatalogKaydi $r.url
+        [void]$it.SubItems.Add($(if ($kat) { '[' + $kat.amac + '] ' } else { '' }) + (Get-RepoTalimati $r))
         $it.Tag = [string]$r.ad
         $it.ForeColor = $(if ($var) { $Tema.Yesil } else { $Tema.Turuncu })
         [void]$script:LvRepo.Items.Add($it)
@@ -307,12 +370,12 @@ function New-RepolarSayfasi {
     $bilgi = New-Object System.Windows.Forms.Label
     $bilgi.Dock = 'Bottom'; $bilgi.Height = 40; $bilgi.Padding = New-Object System.Windows.Forms.Padding(10, 4, 10, 0); $bilgi.ForeColor = $Tema.Soluk; $bilgi.BackColor = $Tema.Zemin
     $bilgi.Text = "Ekledigin repolar indirilir, Claude'un izinli klasorlerine eklenir ve 'Nasil kullanilacak' talimatiyla birlikte kurallar dosyasina yazilir. CLAUDE.md'ye dokunulmaz; her projede Claude ve GLM bu repolari bilir."
-    $bEkle.add_Click({ $r = Show-RepoEkle $null; if ($r) { Write-Log "Repo eklendi: $($r.ad)" 'OK'; if ($script:RepoEkleIndir) { Invoke-RepoIndir $r } else { Complete-RepoDegisikligi } } })
+    $bEkle.add_Click({ $r = Show-RepoEkle $null; if ($r) { Write-Log "Repo eklendi: $($r.ad)" 'OK'; if ($script:RepoEkleIndir) { Invoke-RepoIndir $r } else { Complete-RepoDegisikligi }; if ($script:RepoEkleOner) { Send-RepoOnerisi $r } } })
     $bIndir.add_Click({ $r = Get-SeciliRepo; if ($r) { Invoke-RepoIndir $r } })
     $bHepsi.add_Click({ foreach ($r in @((Read-RepoVerisi).repolar)) { [void](Install-Repo $r) }; Complete-RepoDegisikligi })
     $bIcerik.add_Click({ $r = Get-SeciliRepo; if ($r) { Show-IcerikPenceresi "Repo: $($r.ad)" (Get-RepoIcerik $r) $r.url $r.klasor } })
     $bAc.add_Click({ $r = Get-SeciliRepo; if ($r) { if (Test-Path -LiteralPath $r.klasor) { Start-Process explorer.exe ('"' + $r.klasor + '"') } else { [System.Windows.Forms.MessageBox]::Show('Repo henuz indirilmedi.', 'Repolarim') | Out-Null } } })
-    $bDuz.add_Click({ $r = Get-SeciliRepo; if ($r) { $y = Show-RepoEkle $r; if ($y) { Complete-RepoDegisikligi } } })
+    $bDuz.add_Click({ $r = Get-SeciliRepo; if ($r) { $y = Show-RepoEkle $r; if ($y) { Complete-RepoDegisikligi; if ($script:RepoEkleOner) { Send-RepoOnerisi $y } } } })
     $bSil.add_Click({
         $r = Get-SeciliRepo; if (-not $r) { return }
         $c = [System.Windows.Forms.MessageBox]::Show("'$($r.ad)' listeden kaldirilsin mi?`r`n`r`nEvet: listeden kaldir ve indirilen klasoru de sil`r`nHayir: yalniz listeden kaldir, klasor kalsin`r`nIptal: vazgec", 'Repo kaldir', 'YesNoCancel', 'Question')

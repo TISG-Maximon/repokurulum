@@ -30,6 +30,7 @@ param(
     [string]$RepoEkle = '',
     [string]$RepoAd = '',
     [string]$RepoTalimat = '',
+    [switch]$RepoOner,
     [string]$RepoIndir = '',
     [string]$RepoSil = '',
     [switch]$RepoListe
@@ -788,7 +789,7 @@ function Remove-EskiKuralBolumu {
 if ($RepoEkle -or $RepoIndir -or $RepoSil -or $RepoListe) {
     $kod = 0
     try {
-        if ($RepoEkle) { $r = Add-Repo $RepoEkle $RepoAd $RepoTalimat; Write-Log "Repo eklendi: $($r.ad) -> $($r.klasor)" 'OK'; if ($RepoIndir -ne 'yok') { $kod = Install-Repo $r } }
+        if ($RepoEkle) { $r = Add-Repo $RepoEkle $RepoAd $RepoTalimat; Write-Log "Repo eklendi: $($r.ad) -> $($r.klasor)" 'OK'; if ($RepoIndir -ne 'yok') { $kod = Install-Repo $r }; if ($RepoOner) { Send-RepoOnerisi $r } }
         elseif ($RepoIndir) {
             $v = Read-RepoVerisi
             foreach ($r in @($v.repolar | Where-Object { $RepoIndir -eq 'hepsi' -or $_.ad -eq $RepoIndir })) { $k = Install-Repo $r; if ($k -ne 0) { $kod = $k } }

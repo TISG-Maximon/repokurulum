@@ -126,6 +126,7 @@ Claude Code'a yetenek eklemenin 4 yolu var; bu repo dördünü de kullanır:
 
 ### 2.4c Repolarım (kendi repoların)
 - Repo Kurulum > **Repolarim** sekmesi > **Repo Ekle**: repo adresini yaz, "Claude bunu nasıl kullansın" talimatını yaz ya da şablon seç (Referans, Geliştirme, Skill/ajan deposu, Belge/veri), Claude ve GLM erişimini seç.
+- **Repo Kurulum'a öner** kutusu işaretliyse herkese açık reponun adresi bu GitHub reposuna (herkesin görebileceği) öneri olarak düşer; günlük görev amacını ve kullanım talimatını çıkarır, sonraki açılışta talimatı boş olan repolarına kendiliğinden gelir. Özel repolar gönderilmez.
 - Repo `ClaudeProjeler\repolar\<ad>` altına indirilir. Claude'un izinli klasörlerine eklenir ve talimatıyla birlikte kurallar dosyasına yazılır: her projede, her konuşmada Claude bu repoları ve nasıl kullanacağını bilir. `CLAUDE.md`'ye dokunulmaz.
 - **Içerigini Gor**: dosya ağacı ve README. Bileşen listesinde bir satıra çift tıklamak da o bileşenin ayrıntılarını (ne kurduğu, kuralları, kaynağı) gösterir.
 - Mac'te kurulum menüsünde `r`.

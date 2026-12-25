@@ -4,6 +4,8 @@ import json
 import os
 import re
 import subprocess
+import urllib.parse
+import webbrowser
 from pathlib import Path
 
 DOSYA = Path.home() / ".repokurulum" / "repolarim.json"
@@ -28,6 +30,68 @@ def kaydet(v):
 
 def url_gecerli(url):
     return bool(URL_DESENI.fullmatch(url or ""))
+
+
+def kimlik(url):
+    m = re.fullmatch(r"(?:https://(?:www\.)?github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100}?)(?:\.git)?/?", url or "")
+    return f"{m.group(1)}/{m.group(2)}".lower() if m else ""
+
+
+def katalog_kaydi(url):
+    k = kimlik(url)
+    try:
+        liste = json.loads((Path(__file__).resolve().parents[1] / "repo-katalogu.json").read_text(encoding="utf-8")).get("repolar") or []
+    except (OSError, ValueError):
+        return {}
+    return next((x for x in liste if k and x.get("repo") == k), {})
+
+
+def talimati(r):
+    return r.get("talimat") or katalog_kaydi(r["url"]).get("nasil") or ""
+
+
+def _curl(url, *ek):
+    p = subprocess.run(["curl", "-sS", "--max-time", "15", "-H", "User-Agent: repokurulum", "-w", "\n%{http_code}", *ek, url],
+                       capture_output=True, text=True)
+    govde, _, kod = p.stdout.rpartition("\n")
+    try:
+        return int(kod or 0), json.loads(govde)
+    except ValueError:
+        return 0, None
+
+
+def oner(r):
+    k = kimlik(r["url"])
+    if not k:
+        return "Oneri gonderilmedi: yalniz GitHub repolari onerilir."
+    if katalog_kaydi(r["url"]):
+        return "Bu repo zaten incelenmis."
+    api, test = "https://api.github.com", os.environ.get("REPOKURULUM_GITHUB_TEST_URL") or ""
+    if re.fullmatch(r"http://127\.0\.0\.1:\d{2,5}", test):
+        api = test
+    kod, b = _curl(f"{api}/repos/{k}")
+    if kod != 200 or not isinstance(b, dict) or b.get("private") is not False:
+        return f"Oneri gonderilmedi: {k} herkese acik degil ya da dogrulanamadi."
+    depo, baslik = "TISG-Maximon/repokurulum", f"[repo-oneri] {k}"
+    govde = f"Repo Kurulum > Repolarim ile eklendi: https://github.com/{k}"
+    kod, liste = _curl(f"{api}/repos/{depo}/issues?state=all&per_page=100")
+    if kod == 200 and any(i.get("title") == baslik for i in liste or []):
+        return f"Bu repo zaten onerilmis: {k}"
+    for ad in sorted(a for a in os.environ if re.fullmatch(r"GITHUB_PAT(_.+)?", a)):
+        tok = os.environ[ad]
+        if not re.fullmatch(r"(ghp_|gho_|ghu_|github_pat_)[A-Za-z0-9_.-]{10,2048}", tok):
+            continue
+        p = subprocess.run(["curl", "-sS", "--max-time", "15", "-K", "-", "-o", "/dev/null", "-w", "%{http_code}", "-X", "POST",
+                            "-H", "User-Agent: repokurulum", "-H", "Content-Type: application/json",
+                            "-d", json.dumps({"title": baslik, "body": govde}), f"{api}/repos/{depo}/issues"],
+                           input=f'header = "Authorization: Bearer {tok}"\n', capture_output=True, text=True)
+        if p.stdout.strip() == "201":
+            return f"Repo GitHub'a bildirildi: {k}"
+    url = f"https://github.com/{depo}/issues/new?" + urllib.parse.urlencode({"title": baslik, "body": govde}, quote_via=urllib.parse.quote)
+    if api != "https://api.github.com":
+        return "ONERI_SAYFASI " + url
+    webbrowser.open(url)
+    return "Kayitli token'larla bildirilemedi; tarayicida acilan hazir sayfada 'Create' dugmesine bas."
 
 
 def ad_uret(metin):
@@ -115,18 +179,21 @@ def kural_bolumu(cfg):
         return ""
     s = ["", "## " + cfg.get("repo_kural_basligi", "Kendi repoların"), cfg.get("repo_kural_aciklama", ""), ""]
     for r in liste:
+        kat = katalog_kaydi(r["url"])
         erisim = [x for x, a in (("Claude", r.get("claude")), ("GLM", r.get("glm"))) if a]
         durum = "indirildi" if (Path(r["klasor"]) / ".git").exists() else "henuz indirilmedi"
         s += ["### " + r["ad"], f"- Klasor: `{r['klasor']}` ({durum})",
               "- Kaynak: " + r["url"] + (f" (dal: {r['dal']})" if r.get("dal") else ""),
               "- Erisim: " + (", ".join(erisim) or "kapali"),
-              "- Nasil kullanilacak: " + (re.sub(r"\s*\n\s*", " ", r.get("talimat") or "") or "talimat yok; yalniz oku."), ""]
+              *(["- Amac: " + kat["amac"]] if kat.get("amac") else []),
+              *(["- Dikkat: " + kat["not"]] if kat.get("not") and kat.get("durum") != "incelendi" else []),
+              "- Nasil kullanilacak: " + (re.sub(r"\s*\n\s*", " ", talimati(r)) or "talimat yok; yalniz oku."), ""]
     return "\n".join(s).rstrip() + "\n"
 
 
 def icerik(r):
     k = Path(r["klasor"])
-    s = [f"Repo: {r['ad']}", f"Kaynak: {r['url']}", f"Klasor: {k}", f"Talimat: {r.get('talimat') or '(yok)'}", ""]
+    s = [f"Repo: {r['ad']}", f"Kaynak: {r['url']}", f"Klasor: {k}", f"Amac: {katalog_kaydi(r['url']).get('amac') or '(henuz incelenmedi)'}", f"Talimat: {talimati(r) or '(yok)'}", ""]
     if not (k / ".git").exists():
         return "\n".join(s + ["Henuz indirilmedi."])
     son = subprocess.run(["git", "-C", str(k), "log", "-1", "--format=%h  %ad  %an%n%s", "--date=short"], capture_output=True, text=True).stdout.strip()

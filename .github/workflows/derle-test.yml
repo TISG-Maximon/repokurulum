@@ -417,6 +417,24 @@ jobs:
           if ($LASTEXITCODE -eq 0) { $hata += 'secenek gibi adres kabul edildi' }
           $l = .\installer\RepoKurulum.ps1 -RepoListe | Out-String
           if ($l -notmatch 'hello-world\s+indirildi') { $hata += "liste yanlis: $l" }
+          python scripts/repo_onerileri.py sina; if ($LASTEXITCODE -ne 0) { $hata += 'oneri betigi sinamasi' }
+          python scripts/repo_onerileri.py kontrol; if ($LASTEXITCODE -ne 0) { $hata += 'repo-katalogu.json bozuk' }
+          $sahte = Start-Process python -ArgumentList 'tests\github_sahte.py 8771' -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 3
+          $env:REPOKURULUM_GITHUB_TEST_URL = 'http://127.0.0.1:8771'
+          $o1 = .\installer\RepoKurulum.ps1 -RepoEkle https://github.com/octocat/Hello-World.git -RepoIndir yok -RepoOner *>&1 | Out-String
+          $env:GITHUB_PAT_B = 'ghp_yazabilir1234567890'
+          $o2 = .\installer\RepoKurulum.ps1 -RepoEkle https://github.com/octocat/Hello-World.git -RepoIndir yok -RepoOner *>&1 | Out-String
+          $o3 = .\installer\RepoKurulum.ps1 -RepoEkle https://github.com/octocat/Hello-World.git -RepoIndir yok -RepoOner *>&1 | Out-String
+          $o4 = .\installer\RepoKurulum.ps1 -RepoEkle https://github.com/gizli/proje -RepoIndir yok -RepoOner *>&1 | Out-String
+          .\installer\RepoKurulum.ps1 -RepoSil proje | Out-Null
+          $env:GITHUB_PAT_B = ''; $env:REPOKURULUM_GITHUB_TEST_URL = ''
+          $sd = (Invoke-RestMethod http://127.0.0.1:8771/durum | ConvertTo-Json -Compress)
+          Stop-Process -Id $sahte.Id -Force
+          if ($o1 -notmatch 'ONERI_SAYFASI https://github.com/TISG-Maximon/repokurulum/issues/new') { $hata += "oneri sayfasi yok: $o1" }
+          if ($o2 -notmatch 'bildirildi: octocat/hello-world') { $hata += "oneri bildirilmedi: $o2" }
+          if ($o3 -notmatch 'zaten onerilmis') { $hata += "ayni repo ikinci kez onerildi: $o3" }
+          if ($o4 -notmatch 'herkese acik degil' -or $sd -match 'gizli') { $hata += "ozel repo adresi gonderildi: $o4" }
           .\installer\RepoKurulum.ps1 -RepoSil hello-world
           if (Test-Path $kl) { $hata += 'repo klasoru silinmedi' }
           $a = Get-Content $ay -Raw | ConvertFrom-Json
@@ -1101,6 +1119,12 @@ jobs:
           grep -q "REPO EKLENDI: hello-world" r1.txt; test -d ~/ClaudeProjeler/repolar/hello-world/.git
           grep -q "### hello-world" ~/.claude/rules/repokurulum-arac-kurallari.md
           python3 -c "import json,os;d=json.load(open(os.path.expanduser('~/.claude/settings.json')));assert os.path.expanduser('~/ClaudeProjeler/repolar/hello-world') in d['permissions']['additionalDirectories']"
+          python3 tests/github_sahte.py 8772 & SAHTE=$!
+          sleep 3
+          REPOKURULUM_GITHUB_TEST_URL=http://127.0.0.1:8772 GITHUB_PAT_B=ghp_yazabilir1234567890 python3 "$K" --repo-oner hello-world | tee o1.txt
+          grep -q "bildirildi: octocat/hello-world" o1.txt
+          REPOKURULUM_GITHUB_TEST_URL=http://127.0.0.1:8772 python3 "$K" --repo-oner hello-world | grep -q "zaten onerilmis"
+          kill $SAHTE
           if python3 "$K" --repo-ekle "--upload-pack=x"; then echo "secenek gibi adres kabul edildi"; exit 1; fi
           python3 "$K" --repo-sil hello-world | grep -q "REPO SILINDI"; test ! -d ~/ClaudeProjeler/repolar/hello-world
           cd ~/.claude/skills/video-seslendirme && python3 -c "import gorsel; print('tarayici:', gorsel.tarayici_bul())"

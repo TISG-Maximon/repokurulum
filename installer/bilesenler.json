@@ -1,5 +1,5 @@
 {
-  "surum": "1.30.0",
+  "surum": "1.31.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; kurulum bunlardan kurulu araclarin kurallarini ~/.claude/rules/repokurulum-arac-kurallari.md dosyasina kendiliginden yazar (Claude her konusmada okur; CLAUDE.md'ye dokunulmaz). Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "kural_dosyasi": "rules/repokurulum-arac-kurallari.md",

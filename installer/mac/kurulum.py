@@ -836,6 +836,8 @@ def repo_menu(cfg, bilesenler):
                 glm = sor("GLM de erissin mi? (evet/hayir) [evet]: ").strip().lower() != "hayir"
                 r = repo_mod.ekle(url, ad, t, True, glm)
                 repo_mod.indir(r)
+                if sor("Repo Kurulum'a onerilsin mi? Herkese acik reponun adresi GitHub'da herkese gorunur bildirilir, amaci incelenir. (evet/hayir) [evet]: ").strip().lower() != "hayir":
+                    yaz(repo_mod.oner(r))
             elif c == "g":
                 for r in v["repolar"]:
                     repo_mod.indir(r)
@@ -919,13 +921,16 @@ def main():
         except Exception as e:
             print(f"GOOGLE HATA: {e}")
             return 1
-    if arg[:1] in (["--repo-ekle"], ["--repo-listele"], ["--repo-sil"]):
+    if arg[:1] in (["--repo-ekle"], ["--repo-oner"], ["--repo-listele"], ["--repo-sil"]):
         try:
             if arg[0] == "--repo-ekle":
                 r = repo_mod.ekle(arg[1], "", " ".join(arg[2:]))
                 print("REPO EKLENDI: " + r["ad"])
                 if repo_mod.indir(r) != 0:
                     print("REPO INDIRILEMEDI")
+            elif arg[0] == "--repo-oner":
+                r = repo_mod.bul(repo_mod.oku(), arg[1])
+                print(repo_mod.oner(r) if r else "REPO YOK")
             elif arg[0] == "--repo-sil":
                 print("REPO SILINDI" if repo_mod.sil(arg[1], True) else "REPO YOK")
             for r in repo_mod.oku()["repolar"]:
