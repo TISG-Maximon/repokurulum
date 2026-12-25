@@ -158,6 +158,64 @@ jobs:
           Get-Content "$env:LOCALAPPDATA\RepoKurulum\logs\hafiza.log" -ErrorAction SilentlyContinue | Write-Host
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
+      - name: Gelistirme ve rapor araclari (OpenSpec, osv-scanner, gitleaks, OfficeCLI, ccusage)
+        shell: powershell
+        timeout-minutes: 12
+        run: |
+          .\installer\RepoKurulum.ps1 -Sessiz -Bilesenler "openspec,osv-scanner,gitleaks,officecli,ccusage"
+          $kod = $LASTEXITCODE
+          $log = Get-ChildItem "$env:LOCALAPPDATA\RepoKurulum\logs\kurulum_*.log" | Sort-Object LastWriteTime | Select-Object -Last 1
+          $hatalar = Select-String -Path $log.FullName -Pattern '\[HATA\]'
+          if ($hatalar) { Get-Content $log.FullName -Tail 60 | Write-Host; $hatalar | ForEach-Object { Write-Host "::error::$($_.Line)" }; exit 1 }
+          if ($kod -ne 0) { exit $kod }
+          $ErrorActionPreference = 'Continue'
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:APPDATA\npm;$env:LOCALAPPDATA\Microsoft\WinGet\Links;" + $env:Path
+          $hata = @()
+          foreach ($k in 'openspec', 'osv-scanner', 'gitleaks', 'officecli', 'ccusage') { if (-not (Get-Command $k -ErrorAction SilentlyContinue)) { $hata += "komut yok: $k" } }
+          if ([Environment]::GetEnvironmentVariable('OPENSPEC_TELEMETRY', 'User') -ne '0') { $hata += 'OPENSPEC_TELEMETRY kapatilmadi' }
+          $env:OPENSPEC_TELEMETRY = '0'
+          $u8 = New-Object Text.UTF8Encoding($false)
+          $p = Join-Path $env:RUNNER_TEMP 'arac proje'; New-Item -ItemType Directory -Force $p | Out-Null
+          Push-Location $p
+          & git init -q .
+          & openspec init --tools claude --scope project --language Turkish --no-animation . 2>&1 | Out-String | Write-Host
+          $sk = "$p\.claude\skills\openspec-propose\SKILL.md"
+          if (-not (Test-Path $sk) -or (Get-Content $sk -Raw).Length -lt 200) { $hata += 'OpenSpec skill dosyasi .claude\skills altinda okunamiyor' }
+          if (Test-Path "$env:USERPROFILE\.claude\skills\openspec-propose") { $hata += 'OpenSpec skilleri genele kuruldu' }
+          $abc = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'.ToCharArray()
+          $sahte = 'ghp_' + (-join (1..36 | ForEach-Object { $abc | Get-Random }))
+          [IO.File]::WriteAllText("$p\ayar.py", "github_token = `"$sahte`"`n", $u8)
+          & git add -A; & git -c user.name=t -c user.email=t@example.com commit -qm x
+          $g = & gitleaks git --redact -v . 2>&1 | Out-String; $gk = $LASTEXITCODE
+          if ($gk -ne 1 -or $g -notmatch 'github-pat') { $hata += "gitleaks anahtari bulamadi ($gk)" }
+          if ($g.Contains($sahte)) { $hata += 'gitleaks degeri gizlemedi' }
+          [IO.File]::WriteAllText("$p\package-lock.json", '{"name":"d","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"d","version":"1.0.0","dependencies":{"lodash":"4.17.15"}},"node_modules/lodash":{"version":"4.17.15","resolved":"https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz"}}}', $u8)
+          $o = & osv-scanner scan source -r . 2>&1 | Out-String; $ok = $LASTEXITCODE
+          if ($o -match 'Error running') { Write-Host '::warning::OSV veritabanina ulasilamadi; tarama dogrulanmadi' }
+          elseif ($ok -ne 1 -or $o -notmatch 'lodash') { $hata += "osv-scanner acigi bulamadi ($ok): $o" }
+          $ad = 'I' + [char]0x015F + [char]0x0131 + 'ldak ' + [char]0x00C7 + 'elik ' + [char]0x011E
+          [IO.File]::WriteAllText("$p\veri.json", (@{ firma = $ad; sonuc = 'UYGUN' } | ConvertTo-Json), $u8)
+          & officecli create sablon.docx | Out-Null
+          & officecli add sablon.docx /body --type paragraph --prop 'text=Firma: {{firma}} - {{sonuc}}' | Out-Null
+          & officecli close sablon.docx | Out-Null
+          & officecli merge sablon.docx rapor.docx --data veri.json 2>&1 | Out-String | Write-Host
+          & officecli close rapor.docx 2>&1 | Out-Null
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          try {
+            $z = [IO.Compression.ZipFile]::OpenRead("$p\rapor.docx")
+            $sr = New-Object IO.StreamReader($z.GetEntry('word/document.xml').Open(), [Text.Encoding]::UTF8); $x = $sr.ReadToEnd(); $sr.Dispose(); $z.Dispose()
+            if (-not $x.Contains($ad) -or $x.Contains('{{')) { $hata += 'Word sablonu Turkce karakterle doldurulmadi' }
+          } catch { $hata += "rapor.docx acilamadi: $($_.Exception.Message)" }
+          if ((& officecli config autoUpdate | Out-String).Trim() -notmatch '(?i)false') { $hata += 'OfficeCLI kendini guncelleme kapatilmadi' }
+          & ccusage daily --last 1 --offline 2>&1 | Out-String | Write-Host
+          if ($LASTEXITCODE -ne 0) { $hata += 'ccusage calismadi' }
+          Pop-Location
+          $kural = & .\installer\RepoKurulum.ps1 -Kurallar | Out-String
+          foreach ($k in 'OpenSpec', 'osv-scanner', 'gitleaks', 'OfficeCLI', 'ccusage') { if ($kural -notmatch [regex]::Escape($k)) { $hata += "kural metninde yok: $k" } }
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+          exit 0
+
       - name: Seslendirme ve sunum (edge-tts, Piper, HyperFrames, Marp) + gercek ses uretimi
         shell: powershell
         timeout-minutes: 20
@@ -1055,7 +1113,7 @@ jobs:
         env:
           REPOKURULUM_DAL: ${{ github.sha }}
           REPOKURULUM_SESSIZ: '1'
-          REPOKURULUM_BILESENLER: claude,mcp-timeout,context7,duckduckgo-mcp,markitdown-mcp,graphify,model-secimi,video-rehber,karpathy,gemini-ses,dal-notlari
+          REPOKURULUM_BILESENLER: claude,mcp-timeout,context7,duckduckgo-mcp,markitdown-mcp,graphify,model-secimi,video-rehber,karpathy,gemini-ses,dal-notlari,openspec,osv-scanner,gitleaks,officecli,ccusage
         run: |
           set -o pipefail
           bash ./RepoKurulumMac.command 2>&1 | tee mac1.log
@@ -1091,6 +1149,9 @@ jobs:
           zsh -lc 'echo MCP_TIMEOUT=$MCP_TIMEOUT; command -v claude; command -v graphify' | tee zsh.txt
           grep -q "MCP_TIMEOUT=60000" zsh.txt
           grep -q graphify zsh.txt
+          for k in openspec osv-scanner gitleaks officecli ccusage; do zsh -lc "command -v $k"; done
+          zsh -lc 'echo TELEMETRI=$OPENSPEC_TELEMETRY; officecli config autoUpdate' | tee arac.txt
+          grep -q 'TELEMETRI=0' arac.txt; grep -qi false arac.txt
           K=~/.repokurulum/app/installer/mac/kurulum.py
           REPOKURULUM_AKTAR_SIFRE=ornek-sifre-2026 python3 "$K" --goster tests/aktar-ornek.rka | tee g.txt; grep -q "GEMINI_API_KEY (" g.txt
           E1="$RUNNER_TEMP/ev1"; E2="$RUNNER_TEMP/ev2"; mkdir -p "$E1" "$E2"

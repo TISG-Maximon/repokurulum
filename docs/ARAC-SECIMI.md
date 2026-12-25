@@ -86,6 +86,8 @@ Metni komut satırından da alabilirsin (dosyaya yazmaz):
 | İçerik yalnızca JavaScript çalışınca görünüyor ve diğer araçlar boş döndü | **playwright** |
 | Kullanıcının geliştirdiği web uygulamasını test etmek veya görsel kontrol | **playwright** |
 | Desteklenen uzantılı bir dosya okunacak/özetlenecek/içinden veri çıkarılacak | **markitdown** |
+| Muayene raporu, sözleşme, teklif gibi hazır bir şablon verilerle doldurulacak | **OfficeCLI** |
+| Var olan .docx/.xlsx/.pptx dosyasında metin, tablo ya da hücre değiştirilecek | **OfficeCLI** |
 | 5+ belge/URL/video birlikte analiz edilecek | **notebooklm** |
 | Kaynaklı (alıntılı) cevap gerekiyor | **notebooklm** |
 | Podcast, video özet, slayt, quiz, flashcard, zihin haritası istendi | **notebooklm** |
@@ -107,12 +109,20 @@ Metni komut satırından da alabilirsin (dosyaya yazmaz):
 | Kod işi 3'ten fazla dosya ya da birden çok adım sürüyor | **kesinti koruması (iş defteri + yerel kayıt)** |
 | Alt ajan (Agent) başlatılıyor | **kesinti koruması (iş defteri + yerel kayıt)** |
 | Bağlantı koptuktan sonra devam ediliyor | **kesinti koruması (iş defteri + yerel kayıt)** |
+| Birden fazla ekranı, modülü ya da repoyu etkileyen yeni özellik veya entegrasyon yapılacak | **OpenSpec** |
+| Kullanıcı önce plan/şartname görüp onaylamak istiyor | **OpenSpec** |
 | Kullanıcı başka bir hesapla çalışmak istiyor ya da bir hesabın kullanım limiti doldu ve başka hesabı var | **claude-hesap** |
 | Kullanıcı aynı anda birden çok konuşma/iş istiyor | **Claude sekmeleri** |
 | Kullanıcı birden çok Claude konuşmasını sekmelerde açmak istiyor | **Windows Terminal** |
 | Kullanıcı bilgisayar kapandıktan sonra kaldığı konuşmalara dönmek istiyor | **son pencereler (claude-geri)** |
 | Kullanıcı yanlışlıkla kapanan terminal sekmesini geri istiyor | **son pencereler (claude-geri)** |
 | Kullanıcı kapanan sekmenin/konuşmanın adını değiştirmek istiyor | **son pencereler (claude-geri)** |
+| Kullanıcı token'ın nereye gittiğini ya da hangi gün/oturumun çok harcadığını soruyor | **ccusage** |
+| Repo herkese açılacak ya da ilk kez GitHub'a gönderilecek | **gitleaks** |
+| Ayar/ortam dosyaları içeren büyük bir değişiklik commit edilecek | **gitleaks** |
+| Kullanıcı anahtar sızıntısından şüpheleniyor | **gitleaks** |
+| Uygulama yayına alınacak ya da paketler eklendi/güncellendi | **osv-scanner** |
+| Kullanıcı projenin güvenlik kontrolünü istiyor | **osv-scanner** |
 | "X'in benzerini/klonunu yap", rakip uygulama incelemesi + yeniden yapım | **replica-skill** |
 | "X nasıl yapılır videosu", müşteri rehberi, adım adım anlatım, kısa dikey bilgilendirme videosu | **video-seslendirme skill'i** |
 | Kullanıcı bir video verip seslendirme/altyazı/konuşma metni istiyor | **video-seslendirme skill'i** |
@@ -290,6 +300,18 @@ Araçları bu sırayla değerlendir: firecrawl > duckduckgo (içerik çekme)
 
 > Not: Düz metin, Markdown ve kod dosyaları için dönüştürme gerekmez; doğrudan Read kullan.
 
+## Word / Excel / PowerPoint dosyası doldurmak ve düzenlemek
+**Tetikleyici:** Hazır şablondan rapor, sözleşme, teklif üretmek; var olan Office dosyasını değiştirmek.
+
+### 1. **OfficeCLI**
+- **Amaç:** Hazır Word/Excel/PowerPoint şablonunu biçimi bozmadan doldurmak ve düzenlemek.
+- **Ne zaman:** Muayene raporu, sözleşme, teklif gibi hazır bir şablon verilerle doldurulacak; Var olan .docx/.xlsx/.pptx dosyasında metin, tablo ya da hücre değiştirilecek
+- **Ne zaman değil:** Belge yalnızca okunacak/özetlenecekse (markitdown); Sıfırdan slayt sunumu (Marp CLI)
+- **Nasıl:** Özgün dosyaya yazma; kopya üzerinde çalış. Şablonda alanlar `{{firma}}` biçiminde; veri UTF-8 JSON dosyasında: `officecli merge sablon.docx rapor.docx --data veri.json`; Çıktıda `unresolved placeholder` uyarısı varsa: veri eksikse kullanıcıya sor, değer uydurma. Veri varsa Word alanı parçalara bölmüştür: `officecli query <dosya> p` ile paragrafı bul, `officecli set <dosya> "<yol>" --prop "text=Firma: {{firma}}"` ile tek parça yaz (paragraf içi kısmi kalın/renk kaybolabilir), `officecli close <dosya>` sonra yeniden merge et; Ölçüm değerlerini ve sonucu (uygun/uygun değil) yalnızca kullanıcının verisinden yaz; İş bitince `officecli close <dosya>`; yoksa dosya kilitli kalabilir
+- **Doğrula:** `officecli validate rapor.docx` hatasız, `officecli view rapor.docx text` içinde `{{` kalmamış, Türkçe karakter ve ölçüm değerleri kaynak veriyle aynı.
+
+> Not: Biçimi korumak için dosyayı baştan üretmek yerine şablonu doldur.
+
 ## Çok sayıda kaynağı analiz etmek
 **Tetikleyici:** 5+ belge/URL/YouTube videosu birlikte analiz edilecek; kaynaklı (alıntılı) karşılaştırma; bu kaynaklardan podcast, slayt, quiz, zihin haritası, çalışma notu istendi.
 Araçları bu sırayla değerlendir: notebooklm > notebooklm auth refresh
@@ -372,7 +394,7 @@ Araçları bu sırayla değerlendir: github > github-<ad> MCP sunucuları
 
 ## Kod yazma davranışı ve iş akışı
 **Tetikleyici:** Her kod yazma, düzeltme, refactor isteği.
-Araçları bu sırayla değerlendir: karpathy ilkeleri > dal-notlari skill'i (dal.py) > superpowers > kesinti koruması (iş defteri + yerel kayıt) > claude-hesap > Claude sekmeleri > Windows Terminal > son pencereler (claude-geri)
+Araçları bu sırayla değerlendir: karpathy ilkeleri > dal-notlari skill'i (dal.py) > superpowers > kesinti koruması (iş defteri + yerel kayıt) > OpenSpec > claude-hesap > Claude sekmeleri > Windows Terminal > son pencereler (claude-geri) > ccusage
 
 ### 1. **karpathy ilkeleri**
 - **Amaç:** Her kod değişikliğinde uygulanacak 4 ilke.
@@ -401,31 +423,65 @@ Araçları bu sırayla değerlendir: karpathy ilkeleri > dal-notlari skill'i (da
 - **Nasıl:** İşe başlarken proje klasöründe `.claude-is/<görev>.md` iş defteri aç: Hedef, Plan, Tamamlananlar, Bulgular (kaynaklı), Sıradaki; her adımdan sonra güncelle; Alt ajana görevi verirken defter yolunu da ver; çok kaynaklı araştırmayı `arastirmaci` ajanına ver; Kesintiden sonra önce defteri oku, tamamlananları tekrar etme; yarım kalan ajana yeni ajan açma, SendMessage ile 'kaldığın yerden devam et' de; Aynı URL/aramayı tekrar isteme; istenirse sistem yerel kaydı verir (`ClaudeProjeler\.kayit`); kayıt eskiyse girdiye `[yenile]` ekle
 - **Doğrula:** Defterdeki 'Sıradaki' ile gerçekte yapılan aynı olmalı; aynı kaynağın iki kez çekilmediğini kayıt defterinden (`ClaudeProjeler\.kayit\defter`) kontrol et.
 
-### 5. **claude-hesap**
+### 5. **OpenSpec**
+- **Amaç:** Büyük geliştirmede kod yazmadan önce projede kalan şartname ve görev listesi çıkarmak.
+- **Ne zaman:** Birden fazla ekranı, modülü ya da repoyu etkileyen yeni özellik veya entegrasyon yapılacak; Kullanıcı önce plan/şartname görüp onaylamak istiyor
+- **Ne zaman değil:** Küçük düzeltme, tek dosyalık iş; Aynı iş için superpowers planı zaten yürüyorsa ikisini birlikte kullanma
+- **Nasıl:** Projede `openspec/` yoksa kullanıcıya sorup proje kökünde bir kez: `openspec init --tools claude --scope project --language Turkish --no-animation .` (`--scope project` şart; yoksa skill'ler her projeye yüklenir). Skill'ler Claude yeniden açılınca görünür; Sıra: `/openspec-propose "iş"` → kullanıcı onayı → `/openspec-apply-change` → `/openspec-archive-change`; Repo başka PC'ye klonlandıysa ve skill'ler görünmüyorsa proje kökünde `openspec update --force`
+- **Doğrula:** `openspec validate --all` hatasız ve görev listesindeki her madde işaretli.
+
+### 6. **claude-hesap**
 - **Amaç:** Birden fazla Claude hesabı arasında geçiş (her hesabın ayrı girişi ve limiti, ortak araçlar ve konuşma geçmişi).
 - **Ne zaman:** Kullanıcı başka bir hesapla çalışmak istiyor ya da bir hesabın kullanım limiti doldu ve başka hesabı var
 - **Ne zaman değil:** Tek hesap varken; limit dolduğunda başka hesap yoksa limit-devam bekler
 - **Nasıl:** Kullanıcıya yeni terminalde `claude-hesap <ad>` (ya da ClaudeAc.bat ile hesap seçmesini) söyle; aynı klasörde `/resume` ile bu konuşmaya devam edilir (konuşma geçmişi ortak); Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır
 - **Doğrula:** Durum satırının başında [hesap-adı] görünmeli; /status ile giriş yapılan hesabı kontrol et.
 
-### 6. **Claude sekmeleri**
+### 7. **Claude sekmeleri**
 - **Amaç:** Birden çok Claude konuşmasını Windows Terminal sekmelerinde paralel yürütmek.
 - **Ne zaman:** Kullanıcı aynı anda birden çok konuşma/iş istiyor
 - **Nasıl:** Yeni sekme (Ctrl+Shift+T / +) = ClaudeAc menüsü: klasör, sonra konuşma seçimi; her sekme ayrı konuşma; Belirli hesap: '+' yanındaki ok > 'Claude - <hesap>' (hesap sorusu atlanır)
 - **Doğrula:** Sekme başlığında 'Claude - <hesap>' görünmeli.
 
-### 7. **Windows Terminal**
+### 8. **Windows Terminal**
 - **Amaç:** Claude'u sekmelerde çalıştırmak için terminal.
 - **Ne zaman:** Kullanıcı birden çok Claude konuşmasını sekmelerde açmak istiyor
 - **Nasıl:** Yeni sekme: Ctrl+Shift+T ya da + düğmesi; profil menüsü: + yanındaki ok
 - **Doğrula:** Sekme açılınca Claude başlamalı.
 
-### 8. **son pencereler (claude-geri)**
+### 9. **son pencereler (claude-geri)**
 - **Amaç:** Kapanan Claude/GLM pencerelerini (bilgisayar ya da pencere kapanması) aynı konuşma, klasör ve hesapla geri açmak.
 - **Ne zaman:** Kullanıcı bilgisayar kapandıktan sonra kaldığı konuşmalara dönmek istiyor; Kullanıcı yanlışlıkla kapanan terminal sekmesini geri istiyor; Kullanıcı kapanan sekmenin/konuşmanın adını değiştirmek istiyor
 - **Ne zaman değil:** Yalnızca bu klasördeki son konuşmaya devam edilecekse: ClaudeAc menüsündeki 'son konuşmaya devam' ya da `claude --continue` yeter
 - **Nasıl:** Kullanıcıya Repo Kurulum > 'Son Pencereleri Aç' düğmesini ya da terminalde `claude-geri` komutunu söyle; işaretli konuşmalar kendi klasöründe ve hesabında `--resume` ile yeni sekmelerde açılır; /exit ile kapatılan konuşmalar listede 'Kapatılanları da göster' altındadır. Pencere açmadan son kapananları geri açmak: `claude-geri -Ac son`; hangi konuşmanın hangi klasör ve repoda olduğunu görmek: `claude-geri -Liste`; Ad verme: listede satırı seçip 'Adını Değiştir' (ya da F2); komutla `claude-geri -Adlandir <konuşma kimliği> -YeniAd "ad"` (kimlik `claude-geri -Liste`'de). Verilen ad kalıcıdır, /clear sonrası sekmeyle birlikte taşınır; boş ad otomatik ada döner
 - **Doğrula:** Açılan sekmede önceki konuşmanın mesajları görünmeli; durum satırında doğru hesap ([hesap] ya da [GLM]) olmalı.
+
+### 10. **ccusage**
+- **Amaç:** Geçmiş token kullanımını gün, ay ve oturum bazında göstermek.
+- **Ne zaman:** Kullanıcı token'ın nereye gittiğini ya da hangi gün/oturumun çok harcadığını soruyor
+- **Ne zaman değil:** Kalan limit için: durum satırı ya da `/usage`
+- **Nasıl:** `ccusage daily --last 7 --compact`, `ccusage monthly`, `ccusage session --last 10`; Dolar tutarı API fiyatına göre tahmindir; abonelik faturası değildir, bunu kullanıcıya söyle
+- **Doğrula:** Raporun tarih aralığı sorulan dönemle aynı.
+
+## Güvenlik kontrolü
+**Tetikleyici:** Yayına alma, repoyu herkese açma, paket ekleme/güncelleme, anahtar sızıntısı şüphesi.
+Araçları bu sırayla değerlendir: gitleaks > osv-scanner
+
+### 1. **gitleaks**
+- **Amaç:** Koda ya da commit geçmişine karışmış şifre, token ve anahtarları bulmak.
+- **Ne zaman:** Repo herkese açılacak ya da ilk kez GitHub'a gönderilecek; Ayar/ortam dosyaları içeren büyük bir değişiklik commit edilecek; Kullanıcı anahtar sızıntısından şüpheleniyor
+- **Ne zaman değil:** Gizli değer içermeyen küçük metin/arayüz değişiklikleri
+- **Nasıl:** Commit geçmişi: `gitleaks git --redact -v .`; henüz commit edilmemiş dosyalar: `gitleaks dir --redact -v .` (`--redact` şart: değer ekrana yazılmasın; bulgu varsa çıkış kodu 1'dir); Gerçek anahtar bulunduysa değeri sohbete yazma; kullanıcıya önce anahtarı ilgili serviste iptal edip yenilemesini söyle. Geçmişi yeniden yazmayı kullanıcı onayı olmadan yapma
+- **Doğrula:** Düzeltmeden sonra tarama tekrarlandı; kalan bulguların sahte alarm olduğu tek tek kontrol edildi.
+
+### 2. **osv-scanner**
+- **Amaç:** Bağımlılıklardaki bilinen güvenlik açıklarını bulmak.
+- **Ne zaman:** Uygulama yayına alınacak ya da paketler eklendi/güncellendi; Kullanıcı projenin güvenlik kontrolünü istiyor
+- **Ne zaman değil:** Kendi yazdığın kodun mantık açıkları için: `/security-review`; Paket listesi gizli kalması gereken projede çevrimiçi tarama: önce kullanıcıya sor ya da `--offline --download-offline-databases` kullan
+- **Nasıl:** Proje kökünde `osv-scanner scan source -r .` (açık bulunca çıkış kodu 1'dir, hata değildir); Önce yüksek önem ve düzeltilmiş sürümü olanları ele al; büyük sürüm atlamasını kullanıcıya sor
+- **Doğrula:** Çıktıda `Error running` ya da `max retries exceeded` varsa veritabanına ulaşılamamıştır; '0 açık' yazsa bile temiz sayma, kullanıcıya taramanın yapılamadığını söyle. Paketi güncelledikten sonra taramayı tekrarla ve projenin testlerini çalıştır.
+
+> Not: Bulguları önem sırasıyla bildir; gizli değerleri sohbete yazma.
 
 ## Var olan bir uygulamaya benzer ürün yapmak
 **Tetikleyici:** "şu uygulamanın benzerini/klonunu yap", "X gibi bir uygulama", rakip analizi + yeniden yapım.

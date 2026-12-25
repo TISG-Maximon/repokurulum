@@ -57,6 +57,8 @@ MAC_OZEL = {
         "kur": [[{"tur": "sh", "komut": "brew install --cask google-chrome"}]],
     },
     "ffmpeg": {"kur": [[{"tur": "sh", "komut": "brew install ffmpeg"}]]},
+    "osv-scanner": {"kur": [[{"tur": "sh", "komut": "brew install osv-scanner"}]]},
+    "gitleaks": {"kur": [[{"tur": "sh", "komut": "brew install gitleaks"}]]},
     "claude": {
         "kur": [
             [{"tur": "sh", "komut": "curl -fsSL https://claude.ai/install.sh | bash"}],

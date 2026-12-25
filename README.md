@@ -80,6 +80,11 @@ repokurulum/
 | **Claude Code** | Ana ajan (CLI) | resmi native installer, olmazsa `npm i -g @anthropic-ai/claude-code` |
 | **Playwright MCP** (`@playwright/mcp`) | Claude'un tarayıcı açıp tıklama/doldurma/ekran görüntüsü yapması | `claude mcp add -s user playwright -- cmd /c npx -y @playwright/mcp@latest` |
 | **graphify** (`graphifyy` paketi) | Kod tabanını bilgi grafiğine çevirir; `/graphify` skill'i | `uv tool install "graphifyy[mcp,pdf,office]"` + `graphify install` |
+| **OpenSpec** (isteğe bağlı) | Büyük işte koddan önce gereksinim ve görev listesi; onaylanan plan projede kalır | `npm i -g @fission-ai/openspec` |
+| **osv-scanner** (isteğe bağlı) | Projenin paketlerindeki bilinen güvenlik açıklarını bulur | `winget install Google.OSVScanner` |
+| **gitleaks** (isteğe bağlı) | Koda ve geçmişe karışmış şifre/token'ları bulur | `winget install Gitleaks.Gitleaks` |
+| **OfficeCLI** (isteğe bağlı) | Word/Excel rapor şablonlarını veriyle doldurur | `npm i -g @officecli/officecli` |
+| **ccusage** (isteğe bağlı) | Token'ın hangi gün ve oturumda harcandığını gösterir | `npm i -g ccusage` |
 
 > ⚠️ graphify'in PyPI paket adı **`graphifyy`** (çift y). `graphify` adlı diğer PyPI paketleri resmi değildir. Komut adı yine `graphify`.
 

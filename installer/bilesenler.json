@@ -1,5 +1,5 @@
 {
-  "surum": "1.31.0",
+  "surum": "1.32.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; kurulum bunlardan kurulu araclarin kurallarini ~/.claude/rules/repokurulum-arac-kurallari.md dosyasina kendiliginden yazar (Claude her konusmada okur; CLAUDE.md'ye dokunulmaz). Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "kural_dosyasi": "rules/repokurulum-arac-kurallari.md",
@@ -109,6 +109,12 @@
       "not": "Düz metin, Markdown ve kod dosyaları için dönüştürme gerekmez; doğrudan Read kullan."
     },
     {
+      "id": "rapor",
+      "baslik": "Word / Excel / PowerPoint dosyası doldurmak ve düzenlemek",
+      "tetik": "Hazır şablondan rapor, sözleşme, teklif üretmek; var olan Office dosyasını değiştirmek.",
+      "not": "Biçimi korumak için dosyayı baştan üretmek yerine şablonu doldur."
+    },
+    {
       "id": "kaynak",
       "baslik": "Çok sayıda kaynağı analiz etmek",
       "tetik": "5+ belge/URL/YouTube videosu birlikte analiz edilecek; kaynaklı (alıntılı) karşılaştırma; bu kaynaklardan podcast, slayt, quiz, zihin haritası, çalışma notu istendi.",
@@ -143,6 +149,12 @@
       "baslik": "Kod yazma davranışı ve iş akışı",
       "tetik": "Her kod yazma, düzeltme, refactor isteği.",
       "not": ""
+    },
+    {
+      "id": "guvenlik",
+      "baslik": "Güvenlik kontrolü",
+      "tetik": "Yayına alma, repoyu herkese açma, paket ekleme/güncelleme, anahtar sızıntısı şüphesi.",
+      "not": "Bulguları önem sırasıyla bildir; gizli değerleri sohbete yazma."
     },
     {
       "id": "uygulama",
@@ -878,6 +890,70 @@
       }
     },
     {
+      "id": "officecli",
+      "ad": "OfficeCLI (Word/Excel rapor doldurma)",
+      "kategori": "3. Belge ve duzenleme",
+      "lisans": "Apache-2.0",
+      "repo": "https://github.com/iOfficeAI/OfficeCLI",
+      "aciklama": "Word, Excel ve PowerPoint dosyalarini Office kurulu olmadan duzenler; rapor sablonundaki {{alan}} yerlerini veriyle doldurur (kendini guncelleme kapatilir)",
+      "varsayilan": false,
+      "gerekir": [
+        "node"
+      ],
+      "kontrol": {
+        "komut": "officecli"
+      },
+      "kur": [
+        [
+          {
+            "tur": "calistir",
+            "dosya": "npm",
+            "argumanlar": [
+              "install",
+              "-g",
+              "@officecli/officecli"
+            ]
+          },
+          {
+            "tur": "calistir",
+            "dosya": "officecli",
+            "argumanlar": [
+              "config",
+              "autoUpdate",
+              "false"
+            ]
+          }
+        ]
+      ],
+      "kurallar": [
+        {
+          "ihtiyac": "rapor",
+          "oncelik": 1,
+          "arac": "OfficeCLI",
+          "metin": "Hazır Word/Excel/PowerPoint şablonunu biçimi bozmadan doldurmak ve düzenlemek.",
+          "ne_zaman": [
+            "Muayene raporu, sözleşme, teklif gibi hazır bir şablon verilerle doldurulacak",
+            "Var olan .docx/.xlsx/.pptx dosyasında metin, tablo ya da hücre değiştirilecek"
+          ],
+          "ne_zaman_degil": [
+            "Belge yalnızca okunacak/özetlenecekse (markitdown)",
+            "Sıfırdan slayt sunumu (Marp CLI)"
+          ],
+          "nasil": [
+            "Özgün dosyaya yazma; kopya üzerinde çalış. Şablonda alanlar `{{firma}}` biçiminde; veri UTF-8 JSON dosyasında: `officecli merge sablon.docx rapor.docx --data veri.json`",
+            "Çıktıda `unresolved placeholder` uyarısı varsa: veri eksikse kullanıcıya sor, değer uydurma. Veri varsa Word alanı parçalara bölmüştür: `officecli query <dosya> p` ile paragrafı bul, `officecli set <dosya> \"<yol>\" --prop \"text=Firma: {{firma}}\"` ile tek parça yaz (paragraf içi kısmi kalın/renk kaybolabilir), `officecli close <dosya>` sonra yeniden merge et",
+            "Ölçüm değerlerini ve sonucu (uygun/uygun değil) yalnızca kullanıcının verisinden yaz",
+            "İş bitince `officecli close <dosya>`; yoksa dosya kilitli kalabilir"
+          ],
+          "dogrula": "`officecli validate rapor.docx` hatasız, `officecli view rapor.docx text` içinde `{{` kalmamış, Türkçe karakter ve ölçüm değerleri kaynak veriyle aynı."
+        }
+      ],
+      "guncelleme": {
+        "tur": "npm",
+        "paket": "@officecli/officecli"
+      }
+    },
+    {
       "id": "graphify",
       "ad": "graphify + /graphify skill",
       "kategori": "4. Kod ve repo",
@@ -1128,6 +1204,159 @@
           "dogrula": "İşlem yaptığın hesabı ve repoyu kullanıcıya açıkça yaz (örn. 'github-is: firma/repo')."
         }
       ]
+    },
+    {
+      "id": "openspec",
+      "ad": "OpenSpec (once plan, sonra kod)",
+      "kategori": "4. Kod ve repo",
+      "lisans": "MIT",
+      "repo": "https://github.com/Fission-AI/OpenSpec",
+      "aciklama": "Buyuk islerde koddan once gereksinim, tasarim ve gorev listesi; onaylanan plan projede kalir (kullanim verisi gonderimi kapatilir)",
+      "varsayilan": false,
+      "gerekir": [
+        "node"
+      ],
+      "kontrol": {
+        "komut": "openspec"
+      },
+      "kur": [
+        [
+          {
+            "tur": "ortam",
+            "ad": "OPENSPEC_TELEMETRY",
+            "deger": "0"
+          },
+          {
+            "tur": "calistir",
+            "dosya": "npm",
+            "argumanlar": [
+              "install",
+              "-g",
+              "@fission-ai/openspec"
+            ]
+          }
+        ]
+      ],
+      "kurallar": [
+        {
+          "ihtiyac": "is-akisi",
+          "oncelik": 3,
+          "arac": "OpenSpec",
+          "metin": "Büyük geliştirmede kod yazmadan önce projede kalan şartname ve görev listesi çıkarmak.",
+          "ne_zaman": [
+            "Birden fazla ekranı, modülü ya da repoyu etkileyen yeni özellik veya entegrasyon yapılacak",
+            "Kullanıcı önce plan/şartname görüp onaylamak istiyor"
+          ],
+          "ne_zaman_degil": [
+            "Küçük düzeltme, tek dosyalık iş",
+            "Aynı iş için superpowers planı zaten yürüyorsa ikisini birlikte kullanma"
+          ],
+          "nasil": [
+            "Projede `openspec/` yoksa kullanıcıya sorup proje kökünde bir kez: `openspec init --tools claude --scope project --language Turkish --no-animation .` (`--scope project` şart; yoksa skill'ler her projeye yüklenir). Skill'ler Claude yeniden açılınca görünür",
+            "Sıra: `/openspec-propose \"iş\"` → kullanıcı onayı → `/openspec-apply-change` → `/openspec-archive-change`",
+            "Repo başka PC'ye klonlandıysa ve skill'ler görünmüyorsa proje kökünde `openspec update --force`"
+          ],
+          "dogrula": "`openspec validate --all` hatasız ve görev listesindeki her madde işaretli."
+        }
+      ],
+      "guncelleme": {
+        "tur": "npm",
+        "paket": "@fission-ai/openspec"
+      }
+    },
+    {
+      "id": "osv-scanner",
+      "ad": "OSV-Scanner (paket guvenlik acigi)",
+      "kategori": "4. Kod ve repo",
+      "lisans": "Apache-2.0",
+      "repo": "https://github.com/google/osv-scanner",
+      "aciklama": "Projenin kullandigi paketlerde bilinen guvenlik aciklarini bulur; paket adi ve surumu OSV veritabanina sorulur",
+      "varsayilan": false,
+      "gerekir": [],
+      "kontrol": {
+        "komut": "osv-scanner"
+      },
+      "kur": [
+        [
+          {
+            "tur": "winget",
+            "id": "Google.OSVScanner"
+          }
+        ]
+      ],
+      "kurallar": [
+        {
+          "ihtiyac": "guvenlik",
+          "oncelik": 2,
+          "arac": "osv-scanner",
+          "metin": "Bağımlılıklardaki bilinen güvenlik açıklarını bulmak.",
+          "ne_zaman": [
+            "Uygulama yayına alınacak ya da paketler eklendi/güncellendi",
+            "Kullanıcı projenin güvenlik kontrolünü istiyor"
+          ],
+          "ne_zaman_degil": [
+            "Kendi yazdığın kodun mantık açıkları için: `/security-review`",
+            "Paket listesi gizli kalması gereken projede çevrimiçi tarama: önce kullanıcıya sor ya da `--offline --download-offline-databases` kullan"
+          ],
+          "nasil": [
+            "Proje kökünde `osv-scanner scan source -r .` (açık bulunca çıkış kodu 1'dir, hata değildir)",
+            "Önce yüksek önem ve düzeltilmiş sürümü olanları ele al; büyük sürüm atlamasını kullanıcıya sor"
+          ],
+          "dogrula": "Çıktıda `Error running` ya da `max retries exceeded` varsa veritabanına ulaşılamamıştır; '0 açık' yazsa bile temiz sayma, kullanıcıya taramanın yapılamadığını söyle. Paketi güncelledikten sonra taramayı tekrarla ve projenin testlerini çalıştır."
+        }
+      ],
+      "guncelleme": {
+        "tur": "winget",
+        "id": "Google.OSVScanner"
+      }
+    },
+    {
+      "id": "gitleaks",
+      "ad": "Gitleaks (koda karisan anahtar)",
+      "kategori": "4. Kod ve repo",
+      "lisans": "MIT",
+      "repo": "https://github.com/gitleaks/gitleaks",
+      "aciklama": "Repoya ve gecmisine yanlislikla girmis sifre, token ve API anahtarlarini bulur; yerelde calisir",
+      "varsayilan": false,
+      "gerekir": [
+        "git"
+      ],
+      "kontrol": {
+        "komut": "gitleaks"
+      },
+      "kur": [
+        [
+          {
+            "tur": "winget",
+            "id": "Gitleaks.Gitleaks"
+          }
+        ]
+      ],
+      "kurallar": [
+        {
+          "ihtiyac": "guvenlik",
+          "oncelik": 1,
+          "arac": "gitleaks",
+          "metin": "Koda ya da commit geçmişine karışmış şifre, token ve anahtarları bulmak.",
+          "ne_zaman": [
+            "Repo herkese açılacak ya da ilk kez GitHub'a gönderilecek",
+            "Ayar/ortam dosyaları içeren büyük bir değişiklik commit edilecek",
+            "Kullanıcı anahtar sızıntısından şüpheleniyor"
+          ],
+          "ne_zaman_degil": [
+            "Gizli değer içermeyen küçük metin/arayüz değişiklikleri"
+          ],
+          "nasil": [
+            "Commit geçmişi: `gitleaks git --redact -v .`; henüz commit edilmemiş dosyalar: `gitleaks dir --redact -v .` (`--redact` şart: değer ekrana yazılmasın; bulgu varsa çıkış kodu 1'dir)",
+            "Gerçek anahtar bulunduysa değeri sohbete yazma; kullanıcıya önce anahtarı ilgili serviste iptal edip yenilemesini söyle. Geçmişi yeniden yazmayı kullanıcı onayı olmadan yapma"
+          ],
+          "dogrula": "Düzeltmeden sonra tarama tekrarlandı; kalan bulguların sahte alarm olduğu tek tek kontrol edildi."
+        }
+      ],
+      "guncelleme": {
+        "tur": "winget",
+        "id": "Gitleaks.Gitleaks"
+      }
     },
     {
       "id": "superpowers",
@@ -2767,6 +2996,57 @@
           "dogrula": "Defterdeki 'Sıradaki' ile gerçekte yapılan aynı olmalı; aynı kaynağın iki kez çekilmediğini kayıt defterinden (`ClaudeProjeler\\.kayit\\defter`) kontrol et."
         }
       ]
+    },
+    {
+      "id": "ccusage",
+      "ad": "ccusage (token kullanim raporu)",
+      "kategori": "6. Claude ayarlari",
+      "lisans": "MIT",
+      "repo": "https://github.com/ccusage/ccusage",
+      "aciklama": "Token'in hangi gun, ay ve oturumda harcandigini yerel kayitlardan gosterir; yalniz olcer",
+      "varsayilan": false,
+      "gerekir": [
+        "node"
+      ],
+      "kontrol": {
+        "komut": "ccusage"
+      },
+      "kur": [
+        [
+          {
+            "tur": "calistir",
+            "dosya": "npm",
+            "argumanlar": [
+              "install",
+              "-g",
+              "ccusage"
+            ]
+          }
+        ]
+      ],
+      "kurallar": [
+        {
+          "ihtiyac": "is-akisi",
+          "oncelik": 6,
+          "arac": "ccusage",
+          "metin": "Geçmiş token kullanımını gün, ay ve oturum bazında göstermek.",
+          "ne_zaman": [
+            "Kullanıcı token'ın nereye gittiğini ya da hangi gün/oturumun çok harcadığını soruyor"
+          ],
+          "ne_zaman_degil": [
+            "Kalan limit için: durum satırı ya da `/usage`"
+          ],
+          "nasil": [
+            "`ccusage daily --last 7 --compact`, `ccusage monthly`, `ccusage session --last 10`",
+            "Dolar tutarı API fiyatına göre tahmindir; abonelik faturası değildir, bunu kullanıcıya söyle"
+          ],
+          "dogrula": "Raporun tarih aralığı sorulan dönemle aynı."
+        }
+      ],
+      "guncelleme": {
+        "tur": "npm",
+        "paket": "ccusage"
+      }
     },
     {
       "id": "glm-ajanlar",
