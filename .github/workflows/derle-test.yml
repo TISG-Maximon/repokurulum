@@ -549,7 +549,7 @@ jobs:
           if ($LASTEXITCODE -eq 0 -or $c -notmatch 'Token gecersiz') { Write-Host '::error::gecersiz token reddedilmedi'; exit 1 }
           $env:REPOKURULUM_ADIM_YAZ = '1'; $env:GITHUB_YENI_TOKEN = 'ghp_gecersiz1234567890'
           $sw = [Diagnostics.Stopwatch]::StartNew()
-          $c2 = & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.claude\repokurulum-github.ps1" -Ekle '-' 2>&1 | Out-String
+          $c2 = & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.claude\repokurulum-github.ps1" -Ekle '@oto' 2>&1 | Out-String
           Write-Host $c2
           if ($c2 -notmatch 'ADIM Token GitHub ile dogrulaniyor' -or $c2 -notmatch 'Token gecersiz') { Write-Host '::error::arka plan ekleme akisi adim yazmadi'; exit 1 }
           if ($sw.Elapsed.TotalSeconds -gt 120) { Write-Host '::error::ekleme cok uzun surdu'; exit 1 }

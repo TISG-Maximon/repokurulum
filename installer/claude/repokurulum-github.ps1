@@ -247,7 +247,7 @@ if ($Ekle) {
     $script:AdimYaz = [bool]$env:REPOKURULUM_ADIM_YAZ
     $tok = $env:GITHUB_YENI_TOKEN
     if (-not $tok) { $g = Read-Host 'GitHub token' -AsSecureString; $tok = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($g)) }
-    $s = Add-Hesap $(if ($Ekle -eq '-') { '' } else { $Ekle }) $tok
+    $s = Add-Hesap $(if ($Ekle -eq '@oto') { '' } else { $Ekle }) $tok
     if ($s -like 'OK:*') { Start-GoogleEsitle }
     Write-Output $s
     if ($s -like 'OK:*') { exit 0 } else { exit 1 }
@@ -292,7 +292,7 @@ function Update-Liste {
 $bEkle.add_Click({
     if (-not $tTok.Text.Trim()) { $durum.Text = 'Token gir.'; return }
     $adMetin = Get-DuzAd $tAd.Text
-    if (-not $adMetin) { $adMetin = '-' }
+    if (-not $adMetin) { $adMetin = '@oto' }
     $bEkle.Enabled = $false; $bSil.Enabled = $false; $f.UseWaitCursor = $true; $durum.Text = 'Basliyor...'
     $betik = $script:BuBetik
     if (-not $betik) { $betik = Join-Path $env:USERPROFILE '.claude\repokurulum-github.ps1' }
