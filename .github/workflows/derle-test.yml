@@ -608,6 +608,7 @@ jobs:
           Get-Content "$env:LOCALAPPDATA\RepoKurulum\logs\github-hesap.log" -Tail 25 | Write-Host
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
           Write-Host 'OK'
+          exit 0
 
       - name: GitHub hesabi otomatik secimi (git kimlik yardimcisi, pencere yok)
         shell: powershell
