@@ -4,6 +4,8 @@ param(
     [string]$Devam,
     [string]$Ac,
     [string]$Kaldir,
+    [string]$Adlandir,
+    [string]$YeniAd,
     [switch]$Liste,
     [switch]$Sayi,
     [switch]$Baslangic,
@@ -235,9 +237,29 @@ function Get-Klasor($k, $t) {
     foreach ($a in $adaylar) { if (Test-Path -LiteralPath $a -PathType Container) { return $a } }
     return ''
 }
+function Get-TemizAd([string]$s) { return (Get-Tek ($s -replace '[\x00-\x1f\x7f]', ' ') 80) }
+function Set-OturumAdi([string]$Id, [string]$Ad) {
+    $k = Read-Kayit $Id
+    if (-not $k) { return $false }
+    $t = Read-Transkript ([string]$k.transkript)
+    Set-Alan $k 'ad' (Get-TemizAd $Ad)
+    Set-Alan $k 'ad_claude' ([string]$t.ozel)
+    Save-Kayit $k
+    return $true
+}
+function Save-OtoAd($Kayit, $Bilgi) {
+    if (-not $Bilgi.OtoAday -or $Kayit.oto_ad) { return }
+    $k = Read-Kayit ([string]$Kayit.id)
+    if (-not $k -or $k.oto_ad) { return }
+    Set-Alan $k 'oto_ad' $Bilgi.OtoAday
+    Save-Kayit $k
+}
 function Get-Bilgi($k) {
     $t = Read-Transkript ([string]$k.transkript)
-    $baslik = @($t.ozel, [string]$k.baslik, $t.ai, $t.ilk, $t.son) | Where-Object { $_ -and $_.Trim() } | Select-Object -First 1
+    $aday = @([string]$k.baslik, $t.ai, $t.ilk) | Where-Object { $_ -and $_.Trim() } | Select-Object -First 1
+    $ad = [string]$k.ad
+    if ($ad -and $t.ozel -and [string]$t.ozel -cne [string]$k.ad_claude -and [string]$t.ozel -cne $ad) { $ad = '' }
+    $baslik = @($ad, $t.ozel, [string]$k.oto_ad, $aday, $t.son) | Where-Object { $_ -and $_.Trim() } | Select-Object -First 1
     if (-not $baslik) { $baslik = '(adsiz konusma)' }
     $klasor = Get-Klasor $k $t
     $r = $null
@@ -250,7 +272,7 @@ function Get-Bilgi($k) {
     if ([string]$k.tur -eq 'glm') { $tur = 'GLM'; if ($k.model) { $tur += ' ' + [string]$k.model } }
     $yer = $klasor
     if (-not $yer) { $yer = [string]$k.klasor + ' (klasor yok)' }
-    return [pscustomobject]@{ Baslik = (Get-Tek $baslik 90); Son = (Get-Tek $t.son 160); Klasor = $klasor; Yer = $yer; Repo = $repo; Tur = $tur }
+    return [pscustomobject]@{ Baslik = (Get-Tek $baslik 90); Adli = [bool]$ad; OtoAday = (Get-Tek $aday 90); Son = (Get-Tek $t.son 160); Klasor = $klasor; Yer = $yer; Repo = $repo; Tur = $tur }
 }
 function Format-Zaman([long]$Ms) {
     $t = $Epoch.AddMilliseconds($Ms).ToLocalTime()
@@ -338,10 +360,12 @@ function Get-Kodlu([string]$Id) {
     return [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($kod))
 }
 function Get-SekmeAdi($k, [string]$On) {
-    $b = [string](Get-Bilgi $k).Baslik
+    $bl = Get-Bilgi $k
+    $b = [string]$bl.Baslik
     $b = (($b -replace '[";\\`]', ' ') -replace '[\x00-\x1f]', ' ' -replace '\s+', ' ').Trim()
+    if ($bl.Adli -and $b) { return ('--title "' + $b + '" --suppressApplicationTitle') }
     if ($b.Length -gt 36) { $b = $b.Substring(0, 36).TrimEnd() + '...' }
-    return ($On + ': ' + $b)
+    return ('--title "' + $On + ': ' + $b + '"')
 }
 function Open-Oturumlar([string[]]$Idler) {
     $wt = Find-Wt
@@ -360,7 +384,7 @@ function Open-Oturumlar([string[]]$Idler) {
         if ($t -eq 'glm') { $renk = '#2563EB'; $on = 'GLM' }
         if ($wt) {
             $parca = @()
-            foreach ($k in $ks) { $parca += ('new-tab --title "' + (Get-SekmeAdi $k $on) + '" --tabColor ' + $renk + ' powershell.exe -NoExit -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + (Get-Kodlu ([string]$k.id))) }
+            foreach ($k in $ks) { $parca += ('new-tab ' + (Get-SekmeAdi $k $on) + ' --tabColor ' + $renk + ' powershell.exe -NoExit -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + (Get-Kodlu ([string]$k.id))) }
             $arg = '-w ' + $t + ' ' + ($parca -join ' ; ')
             if ($KuruMu) { Write-Output ('KURU CALISMA: wt ' + $arg) }
             else {
@@ -407,6 +431,17 @@ if ($Mod -eq 'Basla') {
         sahip = $sahip.No; sahip_bas = $sahip.Bas
         acik = $true; ilk = $ilk; son = $simdi; kaynak = [string]$g.source
         bitis = 0; neden = ''; teklif = 0; baslik = [string]$g.session_title
+        ad = ''; ad_claude = ''; oto_ad = ''
+    }
+    $kaynakKayit = $eski
+    if (-not $eski) {
+        if ([string]$g.source -eq 'clear') {
+            $kaynakKayit = @(Get-ChildItem -LiteralPath $Dizin -Filter '*.json' -File | ForEach-Object { Read-Json $_.FullName } | Where-Object { $_ -and [long]$_.sahip -eq [long]$sahip.No -and [Math]::Abs([long]$_.sahip_bas - [long]$sahip.Bas) -lt 3000 } | Sort-Object { [long]$_.son } -Descending)[0]
+        } elseif ([string]$g.source -eq 'resume') { $kaynakKayit = Read-Kayit ([string]$env:REPOKURULUM_OTURUM_DEVAM) }
+    }
+    if ($kaynakKayit) {
+        $k.ad = [string]$kaynakKayit.ad
+        if ($eski) { $k.ad_claude = [string]$eski.ad_claude; $k.oto_ad = [string]$eski.oto_ad }
     }
     if ($h[0] -eq 'glm') { $k.model = [string]$env:GLM_MODEL; $k.efor = [string]$env:REPOKURULUM_GLM_EFOR }
     Save-Kayit $k
@@ -427,6 +462,11 @@ if ($Mod -eq 'Bitir') {
 if ($BaslangicKur) {
     if ((Read-Ayar).baslangic -ne $false) { Set-Baslangic $true }
     exit 0
+}
+if ($Adlandir) {
+    if (Set-OturumAdi $Adlandir $YeniAd) { Write-Output ('Ad: ' + (Get-Bilgi (Read-Kayit $Adlandir)).Baslik); exit 0 }
+    Write-Output ('Konusma kaydi bulunamadi: ' + $Adlandir)
+    exit 1
 }
 if ($Kaldir) {
     Set-Kaldir @($Kaldir -split '[,; ]+' | Where-Object { Test-Kimlik $_ })
@@ -449,6 +489,7 @@ if ($Liste -or $Sayi) {
     foreach ($o in @($l | Sort-Object Etkinlik -Descending)) {
         if (-not $etiket.ContainsKey($o.Durum)) { continue }
         $b = Get-Bilgi $o.Kayit
+        if ($o.Durum -ne 'acik') { Save-OtoAd $o.Kayit $b }
         $isaret = '-'
         if ($isaretli -contains [string]$o.Kayit.id) { $isaret = '*' }
         Write-Output ('{0,-10} {1} {2} [{3}] {4} | {5} | {6} | {7}' -f $etiket[$o.Durum], $isaret, $o.Kayit.id, $b.Tur, $b.Baslik, $b.Yer, $b.Repo, (Format-Zaman $o.Etkinlik))
@@ -459,6 +500,7 @@ if ($Devam) {
     try { $Host.UI.RawUI.WindowTitle = 'Claude - geri aciliyor' } catch { }
     $k = Read-Kayit $Devam
     if (-not $k) { Write-Host ('  [HATA] Konusma kaydi bulunamadi: ' + $Devam) -ForegroundColor Red; exit 1 }
+    $env:REPOKURULUM_OTURUM_DEVAM = $Devam
     $b = Get-Bilgi $k
     $klasor = $b.Klasor
     if (-not $klasor) { Write-Host ('  [UYARI] Klasor bulunamadi: ' + [string]$k.klasor + ' - kullanici klasorunde aciliyor') -ForegroundColor Yellow; $klasor = $env:USERPROFILE }
@@ -532,7 +574,7 @@ if ($script:AcilisModu) { $form.TopMost = $true }
 $ust = New-Object System.Windows.Forms.Label
 $ust.Dock = 'Top'; $ust.Height = 54
 $ust.Padding = New-Object System.Windows.Forms.Padding(10, 8, 10, 0)
-$ust.Text = "Bilgisayar ya da pencere kapanirken acik kalan Claude ve GLM konusmalari. Isaretlileri ac: her biri kendi klasorunde, kendi hesabiyla, ayni konusmadan devam eder.`r`n/exit ile kapattigin konusmalar 'Kapatilanlari da goster' ile gorunur. Uzerine gelince son mesajin gorunur."
+$ust.Text = "Bilgisayar ya da pencere kapanirken acik kalan Claude ve GLM konusmalari. Isaretlileri ac: her biri kendi klasorunde, kendi hesabiyla, ayni konusmadan devam eder.`r`n/exit ile kapattigin konusmalar 'Kapatilanlari da goster' ile gorunur. Ad vermek icin satiri secip 'Adini Degistir'e (ya da F2'ye) bas; ad kalici olur ve sekmede de o yazar."
 
 $lv = New-Object System.Windows.Forms.ListView
 $lv.View = 'Details'; $lv.CheckBoxes = $true; $lv.FullRowSelect = $true; $lv.Dock = 'Fill'
@@ -556,11 +598,15 @@ $btnAc = New-Dugme 'Secilenleri Ac' 140
 $btnAc.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
 $btnTum = New-Dugme 'Tumunu Sec' 100
 $btnHic = New-Dugme 'Hicbiri' 80
+$btnAd = New-Dugme 'Adini Degistir' 120
 $btnKaldir = New-Dugme 'Listeden Kaldir' 120
 $btnKapat = New-Dugme 'Kapat' 80
 $chkKapali = New-Object System.Windows.Forms.CheckBox
 $chkKapali.Text = 'Kapatilanlari da goster'; $chkKapali.Width = 170; $chkKapali.Height = 30
 [void]$alt.Controls.Add($chkKapali)
+$chkAcik = New-Object System.Windows.Forms.CheckBox
+$chkAcik.Text = 'Acik olanlari da goster'; $chkAcik.Width = 170; $chkAcik.Height = 30
+[void]$alt.Controls.Add($chkAcik)
 $chkBas = New-Object System.Windows.Forms.CheckBox
 $chkBas.Text = 'Bilgisayar acilinca sor'; $chkBas.Width = 170; $chkBas.Height = 30
 $chkBas.Checked = Test-Path -LiteralPath $BasKisayol
@@ -576,16 +622,19 @@ function Update-Liste {
     $lv.Items.Clear()
     $script:Durumlar = @(Get-Oturumlar)
     $isaretli = @(Get-Isaretliler $script:Durumlar)
-    $goster = @($script:Durumlar | Where-Object { $_.Durum -eq 'acilabilir' -or ($chkKapali.Checked -and $_.Durum -eq 'kapali') } | Sort-Object Etkinlik -Descending)
+    $goster = @($script:Durumlar | Where-Object { $_.Durum -eq 'acilabilir' -or ($chkKapali.Checked -and $_.Durum -eq 'kapali') -or ($chkAcik.Checked -and $_.Durum -eq 'acik') } | Sort-Object Etkinlik -Descending)
     foreach ($o in $goster) {
         $b = Get-Bilgi $o.Kayit
+        if ($o.Durum -ne 'acik') { Save-OtoAd $o.Kayit $b }
         $it = New-Object System.Windows.Forms.ListViewItem([string]$b.Baslik)
         [void]$it.SubItems.Add([string]$b.Tur)
         [void]$it.SubItems.Add([string]$b.Yer)
         [void]$it.SubItems.Add([string]$b.Repo)
-        [void]$it.SubItems.Add((Format-Zaman $o.Etkinlik))
+        [void]$it.SubItems.Add($(if ($o.Durum -eq 'acik') { 'su an acik' } else { Format-Zaman $o.Etkinlik }))
         $it.Tag = [string]$o.Kayit.id
-        if ($o.Durum -ne 'acilabilir') { $it.ForeColor = [System.Drawing.Color]::Gray }
+        $it.Name = [string]$o.Durum
+        if ($o.Durum -eq 'acik') { $it.ForeColor = [System.Drawing.Color]::FromArgb(26, 127, 55) }
+        elseif ($o.Durum -ne 'acilabilir') { $it.ForeColor = [System.Drawing.Color]::Gray }
         $it.Checked = ($isaretli -contains [string]$o.Kayit.id)
         $ipucu = [string]$b.Baslik
         if ($b.Son) { $ipucu += "`r`nSon mesajin: " + $b.Son }
@@ -596,11 +645,44 @@ function Update-Liste {
     $n = @($goster | Where-Object { $_.Durum -eq 'acilabilir' }).Count
     $acik = @($script:Durumlar | Where-Object { $_.Durum -eq 'acik' }).Count
     if ($goster.Count -eq 0) { $bilgi.Text = 'Geri acilacak pencere yok.' } else { $bilgi.Text = ('{0} kapanan konusma.' -f $n) }
-    if ($acik -gt 0) { $bilgi.Text += ('  Su an acik: {0} konusma (listede gosterilmez).' -f $acik) }
+    if ($acik -gt 0) { $bilgi.Text += ('  Su an acik: {0} konusma.' -f $acik) }
 }
-function Get-Secili { return @($lv.Items | Where-Object { $_.Checked } | ForEach-Object { [string]$_.Tag }) }
+function Get-Secili { return @($lv.Items | Where-Object { $_.Checked -and $_.Name -ne 'acik' } | ForEach-Object { [string]$_.Tag }) }
 
-$btnTum.add_Click({ foreach ($it in $lv.Items) { $it.Checked = $true } })
+function Read-YeniAd([string]$Mevcut) {
+    $d = New-Object System.Windows.Forms.Form
+    $d.Text = 'Konusmanin adi'; $d.ClientSize = New-Object System.Drawing.Size(460, 118)
+    $d.StartPosition = 'CenterParent'; $d.FormBorderStyle = 'FixedDialog'; $d.MaximizeBox = $false; $d.MinimizeBox = $false
+    $d.Font = $form.Font; $d.TopMost = $form.TopMost
+    $e = New-Object System.Windows.Forms.Label; $e.Text = 'Yeni ad (bos birakirsan otomatik ada doner):'; $e.SetBounds(12, 12, 436, 20)
+    $t = New-Object System.Windows.Forms.TextBox; $t.SetBounds(12, 36, 436, 24); $t.MaxLength = 80; $t.Text = $Mevcut
+    $ok = New-Object System.Windows.Forms.Button; $ok.Text = 'Kaydet'; $ok.DialogResult = 'OK'; $ok.SetBounds(262, 76, 90, 30)
+    $ip = New-Object System.Windows.Forms.Button; $ip.Text = 'Vazgec'; $ip.DialogResult = 'Cancel'; $ip.SetBounds(358, 76, 90, 30)
+    $d.Controls.AddRange(@($e, $t, $ok, $ip)); $d.AcceptButton = $ok; $d.CancelButton = $ip
+    $d.add_Shown({
+        $t.Focus(); $t.SelectAll()
+        if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') { $t.Text = $env:REPOKURULUM_TEST_AD; $ok.PerformClick() }
+    })
+    $c = $d.ShowDialog($form)
+    $yeni = $t.Text
+    $d.Dispose()
+    if ($c -ne 'OK') { return $null }
+    return $yeni
+}
+function Edit-SeciliAd {
+    $it = $lv.FocusedItem
+    if ($lv.SelectedItems.Count -gt 0) { $it = $lv.SelectedItems[0] }
+    if (-not $it) { [System.Windows.Forms.MessageBox]::Show('Once adini degistirecegin satira tikla.', 'Son pencereler') | Out-Null; return }
+    $yeni = Read-YeniAd ([string]$it.Text)
+    if ($null -eq $yeni) { return }
+    if (-not (Set-OturumAdi ([string]$it.Tag) $yeni)) { [System.Windows.Forms.MessageBox]::Show('Ad kaydedilemedi.', 'Son pencereler') | Out-Null; return }
+    $it.Text = [string](Get-Bilgi (Read-Kayit ([string]$it.Tag))).Baslik
+    $it.ToolTipText = $it.Text
+}
+$btnAd.add_Click({ Edit-SeciliAd })
+$lv.add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'F2') { $e.Handled = $true; Edit-SeciliAd } })
+$chkAcik.add_CheckedChanged({ Update-Liste })
+$btnTum.add_Click({ foreach ($it in $lv.Items) { if ($it.Name -ne 'acik') { $it.Checked = $true } } })
 $btnHic.add_Click({ foreach ($it in $lv.Items) { $it.Checked = $false } })
 $btnKapat.add_Click({ $form.Close() })
 $chkKapali.add_CheckedChanged({ Update-Liste })
@@ -628,7 +710,10 @@ $form.add_Shown({
     $form.UseWaitCursor = $true
     Update-Liste
     $form.UseWaitCursor = $false
-    if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') { [Console]::Out.WriteLine('OTURUM_ARAYUZ_OK ' + $lv.Items.Count); $form.Close() }
+    if ($env:REPOKURULUM_ARAYUZ_TEST -eq '1') { 
+        if ($env:REPOKURULUM_TEST_AD -and $lv.Items.Count -gt 0) { $lv.Items[0].Selected = $true; $btnAd.PerformClick(); [Console]::Out.WriteLine('OTURUM_AD ' + $lv.Items[0].Tag + ' ' + $lv.Items[0].Text) }
+        [Console]::Out.WriteLine('OTURUM_ARAYUZ_OK ' + $lv.Items.Count); $form.Close()
+    }
 })
 $form.add_FormClosed({
     if (-not $script:AcilisModu) { return }

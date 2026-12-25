@@ -830,8 +830,8 @@ jobs:
           [IO.File]::WriteAllLines($t[7], [string[]]@((& $kul $i[7] 'Cikacagim' ''), ('{"type":"user","isMeta":true,"message":{"role":"user","content":"<local-command-caveat>x</local-command-caveat>"}}'), ('{"type":"user","message":{"role":"user","content":"<command-name>/exit</command-name>\n            <command-message>exit</command-message>\n            <command-args></command-args>"}}'), ('{"type":"user","message":{"role":"user","content":"<local-command-stdout>Bye!</local-command-stdout>"}}')), $u8)
           $OutputEncoding = $u8
           $hook = {
-            param($id, $tr, $olay, $neden)
-            $g = @{ session_id = $id; transcript_path = $tr; cwd = $proje; hook_event_name = $olay; source = 'startup' }
+            param($id, $tr, $olay, $neden, $kaynak = 'startup')
+            $g = @{ session_id = $id; transcript_path = $tr; cwd = $proje; hook_event_name = $olay; source = $kaynak }
             if ($neden) { $g.reason = $neden }
             $m = 'Basla'; if ($olay -eq 'SessionEnd') { $m = 'Bitir' }
             ($g | ConvertTo-Json -Compress) | & powershell -NoProfile -ExecutionPolicy Bypass -File $ob -Mod $m
@@ -904,12 +904,41 @@ jobs:
           if ($d2 -notmatch ('KURU CALISMA: glm-kod --resume ' + $i[2] + ' MODEL=glm-5.4 EFOR=high ')) { $hata += 'GLM konusmasi dogru acilmadi' }
           if ($d2 -notmatch ('Klasor: ' + [regex]::Escape($proje))) { $hata += 'GLM dogru klasorde acilmadi' }
           $env:CLAUDEAC_KURU = ''
+          $adOku = { param($n) $s = [string](@(& $ob -Liste) | Where-Object { $_ -like ('*' + $i[$n] + ' *') } | Select-Object -First 1); if ($s -match '\] (.*?) \| ') { $Matches[1] } else { '' } }
+          $ekle = { param($n, $satir) [IO.File]::AppendAllText($t[$n], $satir + "`n", $u8) }
+          & $ob -Adlandir $i[1] -YeniAd 'Muhasebe; aylik "rapor"' | Write-Host
+          & $ekle 1 ('{"type":"ai-title","aiTitle":"Bambaska baslik","sessionId":"' + $i[1] + '"}')
+          & $ekle 2 ('{"type":"ai-title","aiTitle":"Degisen baslik","sessionId":"' + $i[2] + '"}')
+          if ((& $adOku 1) -cne 'Muhasebe; aylik "rapor"') { $hata += "verilen ad kalmadi: $(& $adOku 1)" }
+          if ((& $adOku 2) -cne 'Yangin dolabi kontrol listesi') { $hata += "ad verilmeyen konusmanin adi degisti: $(& $adOku 2)" }
+          $env:REPOKURULUM_OTURUM_SAHIP = '999991'
+          & $hook $i[1] $t[1] 'SessionStart'
+          if ((& $adOku 1) -cne 'Muhasebe; aylik "rapor"') { $hata += 'yeniden acilinca verilen ad kayboldu' }
+          $env:CLAUDEAC_KURU = '1'
+          $as = [string](@(& $ob -Ac $i[1]) | Select-Object -First 1); Write-Host $as
+          if ($as -notlike '*new-tab --title "Muhasebe aylik rapor" --suppressApplicationTitle --tabColor*') { $hata += "sekme verilen adla acilmiyor: $as" }
+          $env:CLAUDEAC_KURU = ''
+          & $ekle 1 ('{"type":"custom-title","customTitle":"Claude icinde verilen","sessionId":"' + $i[1] + '"}')
+          if ((& $adOku 1) -cne 'Claude icinde verilen') { $hata += 'Claude icindeki /rename sonradan gelince kullanilmadi' }
+          & $ob -Adlandir $i[1] -YeniAd 'Son ad' | Out-Null
+          if ((& $adOku 1) -cne 'Son ad') { $hata += 'pencereden verilen son ad kullanilmadi' }
+          & $ob -Adlandir $i[3] -YeniAd 'Ucuncu sekme' | Out-Null
+          $i[9] = '11111119-aaaa-4bbb-8ccc-000000000009'; $t[9] = "$pd\$($i[9]).jsonl"
+          [IO.File]::WriteAllLines($t[9], [string[]]@((& $kul $i[9] 'Temizlikten sonra' '')), $u8)
+          $env:REPOKURULUM_OTURUM_SAHIP = [string]$p3.Id
+          Start-Sleep -Milliseconds 300
+          & $hook $i[9] $t[9] 'SessionStart' '' 'clear'
+          $env:REPOKURULUM_OTURUM_SAHIP = ''
+          if ((& $adOku 9) -cne 'Ucuncu sekme') { $hata += "/clear sonrasi sekme adi kayboldu: $(& $adOku 9)" }
           & $ob -Kaldir $i[1]
           $l2 = @(& $ob -Liste)
           if (-not ($l2 | Where-Object { $_ -like ('KAPALI     - ' + $i[1] + ' *') })) { $hata += 'Listeden Kaldir calismadi' }
           if ([int](@(& $ob -Sayi) | Select-Object -Last 1) -ne 1) { $hata += 'Kaldirdiktan sonra Sayi 1 olmali' }
           $env:REPOKURULUM_ARAYUZ_TEST = '1'
+          $env:REPOKURULUM_TEST_AD = 'Pencereden verilen ad'
           $g1 = & powershell -NoProfile -STA -ExecutionPolicy Bypass -File $ob | Out-String
+          $env:REPOKURULUM_TEST_AD = ''
+          if ($g1 -notmatch ('OTURUM_AD ' + $i[2] + ' Pencereden verilen ad') -or (& $adOku 2) -cne 'Pencereden verilen ad') { $hata += 'pencereden ad degistirme calismadi' }
           Write-Host "pencere: $g1"
           if ($g1 -notmatch 'OTURUM_ARAYUZ_OK 1') { $hata += "pencere acilmadi ya da liste yanlis: $g1" }
           $b1 = & powershell -NoProfile -STA -ExecutionPolicy Bypass -File $ob -Baslangic | Out-String
