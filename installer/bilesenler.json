@@ -1,5 +1,5 @@
 {
-  "surum": "1.33.0",
+  "surum": "1.33.1",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; kurulum bunlardan kurulu araclarin kurallarini ~/.claude/rules/repokurulum-arac-kurallari.md dosyasina kendiliginden yazar (Claude her konusmada okur; CLAUDE.md'ye dokunulmaz). Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "kural_dosyasi": "rules/repokurulum-arac-kurallari.md",
@@ -1641,16 +1641,18 @@
             ]
           },
           {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/notebooklm-giris.cmd",
+            "hedef": "%USERPROFILE%\\.local\\bin\\notebooklm-giris.cmd"
+          },
+          {
             "tur": "etkilesimli",
             "baslik": "NotebookLM kalici Google girisi",
-            "dosya": "notebooklm",
+            "dosya": "notebooklm-giris",
             "argumanlar": [
-              "login",
-              "--master-token",
-              "--account",
               "{NOTEBOOKLM_HESAP}"
             ],
-            "mesaj": "NotebookLM icin kalici giris yapilacak.\r\n\r\nTamam'a basinca ayri bir pencere ve tarayici acilacak (ilk seferde ~170 MB Chromium indirir). Google'a bir kez giris yap; giris algilaninca pencere kendiliginden kapanir.\r\n\r\nBundan sonra NotebookLM oturumu tarayicisiz kendini yeniler; Google sifreni degistirene ya da hesaptan cikis yapana kadar dusmez.\r\n\r\nKurulum bu sirada bekler (en fazla 5 dakika).",
+            "mesaj": "NotebookLM icin kalici giris yapilacak.\r\n\r\nTamam'a basinca siyah bir pencere ve tarayici (Chrome, yoksa Edge) acilacak. Google'a bir kez giris yap; giris algilaninca kendiliginden kapanir. Hata olursa siyah pencere acik kalir, yazisini okuyabilirsin.\r\n\r\nBundan sonra NotebookLM oturumu tarayicisiz kendini yeniler; Google sifreni degistirene ya da hesaptan cikis yapana kadar dusmez.\r\n\r\nKurulum bu sirada bekler (en fazla 10 dakika).",
             "sor": {
               "ad": "NOTEBOOKLM_HESAP",
               "url": "https://notebooklm.google.com",
@@ -1660,7 +1662,7 @@
           }
         ]
       ],
-      "kurulum_notu": "NotebookLM kalici girisle (master token) baglandi: oturum tarayicisiz kendini yeniler. Gayriresmi API'dir; ayri/ikincil bir Google hesabi onerilir. Google sifresi degisirse ya da hesaptan cikis yapilirsa satir 'Giris gerekli' olur, Secilenleri Kur ile tekrar giris yapilir.",
+      "kurulum_notu": "NotebookLM kalici girisle (master token) baglandi: oturum tarayicisiz kendini yeniler. Gayriresmi API'dir; ayri/ikincil bir Google hesabi onerilir. Google sifresi degisirse ya da hesaptan cikis yapilirsa satir 'Giris gerekli' olur, Secilenleri Kur ile tekrar giris yapilir. Istedigin zaman yeniden giris: terminalde 'notebooklm-giris <gmail adresi>'.",
       "kurallar": [
         {
           "ihtiyac": "kaynak",
@@ -1678,7 +1680,8 @@
           ],
           "nasil": [
             "Konuya özel bir notebook oluştur, kaynakları ekle, sorularını sor; ağır okumayı NotebookLM yapsın",
-            "Üretilen dosyaları indirip yerel klasöre kaydet"
+            "Üretilen dosyaları indirip yerel klasöre kaydet",
+            "Bağlantı koptuysa (`notebooklm auth check --test` hata veriyorsa) kullanıcıya terminalde `notebooklm-giris <gmail adresi>` çalıştırmasını söyle; tarayıcıda Google girişi açılır"
           ],
           "dogrula": "Cevaplardaki alıntıların kaynakta gerçekten olduğunu kontrol et."
         }
@@ -1692,6 +1695,7 @@
         "argumanlar": [
           "auth",
           "check",
+          "--test",
           "--json"
         ],
         "icerir_regex": "\"status\"\\s*:\\s*\"ok\"[\\s\\S]*\"master_token\"\\s*:\\s*\\{[^}]*\"present\"\\s*:\\s*true"

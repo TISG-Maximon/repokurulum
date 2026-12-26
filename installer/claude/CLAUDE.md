@@ -10,6 +10,7 @@ Amaç: kurulumun kullanıcının `~/.claude` (ve `~/.local/bin`) klasörüne kop
 - `repokurulum-kayit.ps1` — web sonuçlarını `~/ClaudeProjeler/.kayit`'e yazan ve aynı istekte oradan veren yerel kayıt (kesinti koruması)
 - `repokurulum-hafiza.ps1` — oturum özetini NotebookLM "Claude Hafiza" notebook'una ekleyen SessionEnd/PreCompact kancası
 - `repokurulum-notebooklm-tazele.vbs` — NotebookLM oturumunu 2 saatte bir gizli tazeleyen zamanlanmış görev
+- `notebooklm-giris.cmd` — NotebookLM kalıcı girişi: sistemdeki Chrome/Edge ile açar (aracın kendi Chromium'u yoksa giriş 2 sn'de kapanıyordu), sonra bağlantıyı dener; hatada pencere açık kalır
 - `repokurulum-hesap.ps1` — çoklu Claude hesabı: `~/.claude-hesaplar/<ad>` profili, ortak klasör bağlantıları, MCP aktarımı
 - `repokurulum-gecis.ps1` — hesap geçişi: `Dur` (Stop/StopFailure/UserPromptExpansion kancası), `Kapat`, `Sonra` (terminal menüsü ve aynı konuşmayı seçilen hesapla açma), `Ayar`
 - `gecis.md` — `/gecis` komutu; kanca yakalar, modele gitmez

@@ -320,7 +320,7 @@ Araçları bu sırayla değerlendir: notebooklm > notebooklm auth refresh
 - **Amaç:** Çok kaynaklı analizi Google NotebookLM'e yaptırmak; podcast/slayt/quiz üretmek.
 - **Ne zaman:** 5+ belge/URL/video birlikte analiz edilecek; Kaynaklı (alıntılı) cevap gerekiyor; Podcast, video özet, slayt, quiz, flashcard, zihin haritası istendi
 - **Ne zaman değil:** Tek belge (markitdown); Gizli/kişisel veri içeren belgeler (Google'a yüklenir) - önce kullanıcıya sor
-- **Nasıl:** Konuya özel bir notebook oluştur, kaynakları ekle, sorularını sor; ağır okumayı NotebookLM yapsın; Üretilen dosyaları indirip yerel klasöre kaydet
+- **Nasıl:** Konuya özel bir notebook oluştur, kaynakları ekle, sorularını sor; ağır okumayı NotebookLM yapsın; Üretilen dosyaları indirip yerel klasöre kaydet; Bağlantı koptuysa (`notebooklm auth check --test` hata veriyorsa) kullanıcıya terminalde `notebooklm-giris <gmail adresi>` çalıştırmasını söyle; tarayıcıda Google girişi açılır
 - **Doğrula:** Cevaplardaki alıntıların kaynakta gerçekten olduğunu kontrol et.
 
 ### 2. **notebooklm auth refresh**

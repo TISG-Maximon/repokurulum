@@ -501,6 +501,27 @@ jobs:
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
           Write-Host 'OK'
 
+      - name: NotebookLM giris ekrani gercekten aciliyor mu
+        shell: powershell
+        timeout-minutes: 3
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $hata = @()
+          $g = "$env:USERPROFILE\.local\bin\notebooklm-giris.cmd"
+          if (-not (Test-Path $g)) { Write-Host '::error::notebooklm-giris.cmd kurulmadi'; exit 1 }
+          $env:REPOKURULUM_NB_SURE = '25'
+          $p = Start-Process cmd.exe -ArgumentList "/c `"`"$g`" deneme@example.com > `"$env:RUNNER_TEMP\nb.txt`" 2>&1`"" -PassThru -WindowStyle Hidden
+          $acildi = ''
+          for ($i = 0; $i -lt 45 -and -not $acildi; $i++) { Start-Sleep -Seconds 1; $c = Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'accounts\.google\.com|remote-debugging-pipe|notebooklm' } | Select-Object -First 1; if ($c) { $acildi = $c.Name } }
+          $p | Wait-Process -Timeout 70 -ErrorAction SilentlyContinue
+          Get-Content "$env:RUNNER_TEMP\nb.txt" | Write-Host
+          Write-Host "tarayici: $acildi"
+          if (-not $acildi) { $hata += 'giris tarayicisi acilmadi' }
+          if (-not $p.HasExited) { $hata += 'giris betigi bitmedi'; Stop-Process -Id $p.Id -Force }
+          if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+          Write-Host 'OK'
+          exit 0
+
       - name: NotebookLM oturumunu canli tut (zamanlanmis gorev)
         shell: powershell
         run: |

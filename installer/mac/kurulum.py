@@ -455,7 +455,7 @@ def adim(a):
         if SESSIZ:
             yaz(f"{a['baslik']} sessiz kurulumda yapilamaz. Elle calistir: {komut_metni}", "UYARI")
             return 0
-        if not komut_var(a["dosya"]):
+        if not komut_var("notebooklm" if a["dosya"] == "notebooklm-giris" else a["dosya"]):
             yaz(f"Komut bulunamadi: {a['dosya']}", "HATA")
             return 127
         if a.get("sor") and not gizli_al(a["sor"], a["baslik"]):
@@ -465,9 +465,25 @@ def adim(a):
         yaz(a["baslik"], "BASLIK")
         print(a.get("mesaj", "").replace("\r\n", "\n").replace("Tamam'a basinca", "Enter'a basinca").replace("ayri bir pencere ve ", ""))
         sor("Hazirsan Enter'a bas...")
+        if a["dosya"] == "notebooklm-giris":
+            return notebooklm_giris(yol_ac(a["argumanlar"][0]))
         return subprocess.run([a["dosya"]] + [yol_ac(x) for x in (a.get("argumanlar") or [])]).returncode
     yaz(f"Mac'te desteklenmeyen adim: {t}", "HATA")
     return 1
+
+
+def notebooklm_giris(hesap):
+    tarayici = "chromium"
+    for ad, yol in (("chrome", "Google Chrome.app"), ("msedge", "Microsoft Edge.app")):
+        if any((k / yol).exists() for k in (Path("/Applications"), Path.home() / "Applications")):
+            tarayici = ad
+            break
+    if tarayici == "chromium":
+        dizin = subprocess.run(["uv", "tool", "dir"], capture_output=True, text=True).stdout.strip()
+        if subprocess.run([f"{dizin}/notebooklm-py/bin/python", "-m", "playwright", "install", "chromium"]).returncode:
+            return 1
+    kod = subprocess.run(["notebooklm", "login", "--master-token", "--account", hesap, "--browser", tarayici, "--browser-timeout", "600"]).returncode
+    return kod or subprocess.run(["notebooklm", "auth", "check", "--test"]).returncode
 
 
 def mac_bileseni(b):
