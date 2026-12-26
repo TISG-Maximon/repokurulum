@@ -1245,6 +1245,7 @@ $btnGuncel   = New-Dugme 'Guncellemeleri Kontrol Et' 170
 $btnVars     = New-Dugme 'Varsayilanlari Sec'
 $btnHic      = New-Dugme 'Secimi Temizle' 110
 $btnClaude   = New-Dugme "Claude'u Ac (yeni sekme)" 180 'ana'
+$btnHesap    = New-Dugme 'Claude Hesabi Bagla' 170
 $btnGeri     = New-Dugme 'Son Pencereleri Ac' 170
 $btnLog      = New-Dugme 'Log Klasoru' 100
 $btnKural    = New-Dugme 'Kurallar Dosyasi' 130
@@ -1257,6 +1258,12 @@ $chkZorla.Text = 'MCP kayitlarini yeniden ekle'; $chkZorla.Width = 210; $chkZorl
 $btnVars.add_Click({ foreach ($it in (Get-Ogeler)) { $it.Checked = [bool]$IdTablo[[string]$it.Tag].varsayilan } })
 $btnHic.add_Click({ foreach ($it in (Get-Ogeler)) { $it.Checked = $false } })
 $btnLog.add_Click({ Start-Process explorer.exe $LogDir })
+$btnHesap.add_Click({
+    Update-EnvPath
+    if (-not (Test-Komut 'claude')) { [System.Windows.Forms.MessageBox]::Show('Claude Code henuz kurulu degil.') | Out-Null; return }
+    $hb = Join-Path $script:Kok 'installer\claude\repokurulum-hesaplar.ps1'
+    Start-Process powershell.exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $hb + '"'))
+})
 $btnGithub.add_Click({
     Update-EnvPath
     if (-not (Test-Komut 'claude')) { [System.Windows.Forms.MessageBox]::Show('Claude Code henuz kurulu degil.') | Out-Null; return }

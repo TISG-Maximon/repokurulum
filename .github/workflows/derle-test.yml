@@ -662,7 +662,7 @@ jobs:
           if ($nc -notmatch '"additionalContext":".*REPOKURULUM-DEVIR') { $hata += 'devir notu istenmedi (1M baglamda esik 85 olmali)' }
           if ([int]([regex]::Match($nc, 'SURE=(\d+)').Groups[1].Value) -gt 15000) { $hata += 'not kancasi cok yavas' }
           if (-not [IO.File]::ReadAllText("$rk\gecis\devir-$id.md", $u8).Contains($trk)) { $hata += 'devir notu Turkce karakterle kaydedilmedi' }
-          if ($a -notmatch [regex]::Escape("--resume $id --effort high --autocompact 1000000 --append-system-prompt HESAP GECISI KURALI") -or $a -notmatch 'onayimi bekle\. \|' -or $a -notmatch [regex]::Escape("|HESAP=$hk|DIYALOG=1|DIZIN=$t")) { $hata += 'esik: ayni konusma diger hesapla, ozet istemiyle acilmadi' }
+          if ($a -notmatch [regex]::Escape("--resume $id --effort high --autocompact 1000000 HESAP DEGISTI") -or $a -notmatch 'onayimi bekle\. \|' -or $a -notmatch [regex]::Escape("|HESAP=$hk|DIYALOG=1|DIZIN=$t")) { $hata += 'esik: ayni konusma diger hesapla, ozet istemiyle acilmadi' }
           if ($a -notmatch 'Buyuk baglam') { $hata += 'menude 1M uyarisi yok' }
           Remove-Item "$t\girdi-not.json", "$rk\gecis\istendi-*", "$rk\gecis\soruldu-*", "$rk\gecis\devir-*" -Force
           [IO.File]::WriteAllText("$rk\gecis\baglam-$id.json", '{"token":300000,"pencere":400000}')
@@ -678,10 +678,13 @@ jobs:
           $e = & $calis @{ hook_event_name = 'UserPromptExpansion'; command_name = 'gecis'; command_args = 'is-hesabi' } 'yok'
           if ($e -match 'Hangi hesapla' -or $e -notmatch [regex]::Escape("|HESAP=$hk|")) { $hata += '/gecis <ad> dogrudan gecmedi' }
           [IO.File]::WriteAllText("$rk\limit-durum.json", '{"five_hour":{"used_percentage":100,"resets_at":' + ($simdi + 7200) + '}}')
+          Remove-Item "$rk\gecis\kilit-*" -Force -ErrorAction SilentlyContinue
           $f = & $calis @{ hook_event_name = 'StopFailure'; error = 'rate_limit'; agent_id = 'ajan1'; agent_type = 'workflow-subagent' } $no
           if ($f -notmatch 'Kullanim limiti doldu' -or $f -match 'KAPANMADI') { $hata += 'ultracode ajanlari limitte duraklayinca menu acilmadi' }
           foreach ($x in $a, $b, $c, $e) { if ($x -match 'KAPANMADI') { $hata += 'Claude kapatilmadi' } }
           $env:REPOKURULUM_GECIS = '123456789'
+          (@{ hook_event_name = 'StopFailure'; session_id = '44444444-aaaa'; transcript_path = $tr; cwd = $t; error = 'rate_limit'; last_assistant_message = 'API Error: Server is temporarily limiting requests (not your usage limit)' } | ConvertTo-Json -Compress) | & powershell -NoProfile -ExecutionPolicy Bypass -File "$cl\repokurulum-gecis.ps1" -Mod Dur
+          if (Test-Path "$rk\gecis\istek-123456789.json") { $hata += 'gecici sunucu siniri kullanim limiti sanildi' }
           $mesgul = (@{ hook_event_name = 'Stop'; session_id = '33333333-aaaa'; transcript_path = $tr; cwd = $t; background_tasks = @(@{ id = 'x' }) } | ConvertTo-Json -Compress -Depth 5)
           $mesgul | & powershell -NoProfile -ExecutionPolicy Bypass -File "$cl\repokurulum-gecis.ps1" -Mod Dur
           if (Test-Path "$rk\gecis\istek-123456789.json") { $hata += 'arka planda is varken gecis istendi' }
@@ -691,7 +694,18 @@ jobs:
           Get-Content "$rk\logs\hesap-gecis.log" | Write-Host
           Remove-Item "$rk\gecis-ayar.json", "$rk\limit-durum.json", "$rk\limit-durum-is-hesabi.json" -Force
           if ($yaratilan) { Remove-Item $yaratilan -Force }
-          $env:Path = $eskiYol; $env:REPOKURULUM_GECIS_TEST = ''
+          $env:Path = $eskiYol
+          $hj = "$hk\.claude.json"; $hjEski = ''; if (Test-Path $hj) { $hjEski = [IO.File]::ReadAllText($hj) }
+          $yc = "$hk\.credentials.json"; $ycVar = Test-Path $yc; if (-not $ycVar) { [IO.File]::WriteAllText($yc, '{}') }
+          [IO.File]::WriteAllText($hj, '{"oauthAccount":{"emailAddress":"ikinci@ornek.com"}}')
+          $env:REPOKURULUM_ARAYUZ_TEST = '1'; $env:REPOKURULUM_EKRAN = "$env:LOCALAPPDATA\RepoKurulum\logs\hesaplar.png"
+          $w = & powershell -NoProfile -STA -ExecutionPolicy Bypass -File .\installer\claude\repokurulum-hesaplar.ps1 | Out-String; Write-Host $w
+          if ($w -notmatch 'HESAP is-hesabi\|ikinci@ornek.com\|Bagli' -or $w -notmatch 'HESAP_PENCERE_OK') { $hata += 'Claude hesaplari penceresi listelemedi' }
+          if ($w -notmatch '-Giris ucuncu-hesap -Eposta deneme@example.com') { $hata += 'hesap baglama komutu yanlis' }
+          $env:REPOKURULUM_ARAYUZ_TEST = ''; $env:REPOKURULUM_EKRAN = ''
+          if ($hjEski) { [IO.File]::WriteAllText($hj, $hjEski) } else { Remove-Item $hj -Force }
+          if (-not $ycVar) { Remove-Item $yc -Force }
+          $env:REPOKURULUM_GECIS_TEST = ''
           if ($hata) { $hata | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
           Write-Host 'OK'
           exit 0
@@ -1171,7 +1185,7 @@ jobs:
           if (Test-Path "$ga.yedek") { Move-Item "$ga.yedek" $ga -Force }
           $env:REPOKURULUM_ARAYUZ_TEST = '1'; $env:REPOKURULUM_GOOGLE_ISTEMCI = $null
           & powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$PWD\installer\aktar.ps1" | Out-Null
-          foreach ($png in 'arayuz.png', 'repolar.png', 'aktar.png') {
+          foreach ($png in 'arayuz.png', 'repolar.png', 'aktar.png', 'hesaplar.png') {
             $yol = "$env:LOCALAPPDATA\RepoKurulum\logs\$png"
             if (Test-Path $yol) {
               $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($yol))

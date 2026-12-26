@@ -65,6 +65,7 @@ foreach ($klasor in @('skills', 'agents', 'commands', 'plugins', 'projects', 'ou
     if (-not $var) { New-Item -ItemType Junction -Path $bag -Target $hedef | Out-Null }
 }
 
+$profilOnce = $null; try { $profilOnce = [IO.File]::ReadAllText((Join-Path $Profil 'settings.json')) | ConvertFrom-Json } catch { }
 Set-ProfilClaudeMd $Ana $Profil
 foreach ($dosya in @('settings.json', 'keybindings.json')) {
     $k = Join-Path $Ana $dosya
@@ -78,7 +79,21 @@ try {
     $aAyar = Join-Path $Ana 'settings.json'; $pAyar = Join-Path $Profil 'settings.json'
     if ((Test-Path -LiteralPath $aAyar) -and (Test-Path -LiteralPath $pAyar)) {
         $as = [IO.File]::ReadAllText($aAyar) | ConvertFrom-Json; $eskiMetin = [IO.File]::ReadAllText($pAyar); $ps = $eskiMetin | ConvertFrom-Json
-        foreach ($alan in @('hooks', 'statusLine', 'enabledPlugins', 'extraKnownMarketplaces')) { if ($as.PSObject.Properties[$alan]) { $ps | Add-Member -NotePropertyName $alan -NotePropertyValue $as.$alan -Force } }
+        if ($as.PSObject.Properties['statusLine']) { $ps | Add-Member -NotePropertyName statusLine -NotePropertyValue $as.statusLine -Force }
+        foreach ($alan in @('enabledPlugins', 'extraKnownMarketplaces')) {
+            $b = New-Object PSObject
+            foreach ($kay in @($as, $profilOnce)) { if ($kay -and $kay.$alan) { foreach ($o in @($kay.$alan.PSObject.Properties)) { $b | Add-Member -NotePropertyName $o.Name -NotePropertyValue $o.Value -Force } } }
+            if (@($b.PSObject.Properties).Count) { $ps | Add-Member -NotePropertyName $alan -NotePropertyValue $b -Force }
+        }
+        $kancalar = New-Object PSObject
+        $olaylar = @(); foreach ($kay in @($as, $profilOnce)) { if ($kay -and $kay.hooks) { $olaylar += @($kay.hooks.PSObject.Properties | ForEach-Object { $_.Name }) } }
+        foreach ($olay in @($olaylar | Select-Object -Unique)) {
+            $anaG = @($as.hooks.$olay | Where-Object { $_ }); $anaM = @($anaG | ForEach-Object { $_ | ConvertTo-Json -Depth 16 -Compress })
+            $ozG = @(); if ($profilOnce) { $ozG = @($profilOnce.hooks.$olay | Where-Object { $_ } | Where-Object { $m = $_ | ConvertTo-Json -Depth 16 -Compress; $m -notmatch 'repokurulum' -and $anaM -notcontains $m }) }
+            $hep = [object[]]@($ozG + $anaG)
+            if ($hep.Count) { $kancalar | Add-Member -NotePropertyName $olay -NotePropertyValue $hep -Force }
+        }
+        if (@($kancalar.PSObject.Properties).Count) { $ps | Add-Member -NotePropertyName hooks -NotePropertyValue $kancalar -Force }
         $yeniMetin = $ps | ConvertTo-Json -Depth 32
         if ($yeniMetin -cne $eskiMetin) { $zaman = (Get-Item -LiteralPath $pAyar).LastWriteTime; [IO.File]::WriteAllText($pAyar, $yeniMetin, (New-Object System.Text.UTF8Encoding($false))); (Get-Item -LiteralPath $pAyar).LastWriteTime = $zaman }
     }

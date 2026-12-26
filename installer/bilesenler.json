@@ -1,5 +1,5 @@
 {
-  "surum": "1.34.0",
+  "surum": "1.35.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; kurulum bunlardan kurulu araclarin kurallarini ~/.claude/rules/repokurulum-arac-kurallari.md dosyasina kendiliginden yazar (Claude her konusmada okur; CLAUDE.md'ye dokunulmaz). Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "kural_dosyasi": "rules/repokurulum-arac-kurallari.md",
@@ -2736,6 +2736,11 @@
           },
           {
             "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-hesaplar.ps1",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-hesaplar.ps1"
+          },
+          {
+            "tur": "dosya-kopyala",
             "kaynak": "installer/claude/gecis.md",
             "hedef": "%USERPROFILE%\\.claude\\commands\\gecis.md"
           },
@@ -2787,7 +2792,7 @@
           }
         ]
       ],
-      "kurulum_notu": "Hesaplar: 'claude-hesap <ad>' (ornek: claude-hesap is). Yeni adla ilk acilista tarayicida o hesapla giris yap. 'ana' = mevcut varsayilan hesap. Profiller: %USERPROFILE%\\.claude-hesaplar. Hesap gecisi: Claude icinde /gecis yaz; limit yaklasinca menu kendiliginden acilir (ClaudeAc, claude-hesap ve Son Pencereler ile acilan pencerelerde). Ayar: 'claude-hesap gecis sor|otomatik|kapali'",
+      "kurulum_notu": "Hesap baglamak icin: Repo Kurulum > 'Claude Hesabi Bagla'. Hesaplar: 'claude-hesap <ad>' (ornek: claude-hesap is). Yeni adla ilk acilista tarayicida o hesapla giris yap. 'ana' = mevcut varsayilan hesap. Profiller: %USERPROFILE%\\.claude-hesaplar. Hesap gecisi: Claude icinde /gecis yaz; limit yaklasinca menu kendiliginden acilir (ClaudeAc, claude-hesap ve Son Pencereler ile acilan pencerelerde). Ayar: 'claude-hesap gecis sor|otomatik|kapali'",
       "kurallar": [
         {
           "ihtiyac": "is-akisi",
@@ -2803,7 +2808,8 @@
           "nasil": [
             "Kullanıcıya yeni terminalde `claude-hesap <ad>` (ya da ClaudeAc.bat ile hesap seçmesini) söyle; aynı klasörde `/resume` ile bu konuşmaya devam edilir (konuşma geçmişi ortak)",
             "Aynı konuşmaya başka hesapla devam: kullanıcı Claude içinde `/gecis` yazar; terminalde hesaplar kalan haklarıyla listelenir, seçilen hesapla aynı konuşma sürer (limit %90'a, 400 bin token üstü bağlamda %85'e gelince önce devir notu istenir, sonra menü açılır). Ayar: `claude-hesap gecis sor|otomatik|kapali [eşik]`. Önceki düşünme notları yeni hesaba geçmez: uzun işlerde amacı, kararları ve sıradaki adımı projedeki ilerleme notunda tut. Hesap değişince önce özet ver ve kullanıcı `devam` yazana kadar işe başlama",
-            "Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır"
+            "Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır",
+            "Yeni hesap bağlama ya da menüde görünmeyen hesap: Repo Kurulum > 'Claude Hesabi Bagla' (hangi hesabın girişinin eksik olduğunu gösterir)"
           ],
           "dogrula": "Durum satırının başında [hesap-adı] görünmeli; /status ile giriş yapılan hesabı kontrol et."
         }

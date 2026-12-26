@@ -22,13 +22,22 @@ if ($j.rate_limits) {
         New-Item -ItemType Directory -Force -Path $gecisDizin | Out-Null
         $utf8 = New-Object System.Text.UTF8Encoding($false)
         $oturumLimit = Join-Path $gecisDizin ('limit-' + ([string]$j.session_id -replace '[^A-Za-z0-9_-]', '') + $HesapEk + '.txt')
-        $onceki = ''; if (Test-Path -LiteralPath $oturumLimit) { $onceki = [IO.File]::ReadAllText($oturumLimit) }
-        if ($onceki -cne $limitMetni -or -not (Test-Path -LiteralPath $limitDosyasi)) {
-            $gecici = $limitDosyasi + '.' + $PID + '.tmp'
-            [IO.File]::WriteAllText($gecici, $limitMetni, $utf8)
-            Move-Item -LiteralPath $gecici -Destination $limitDosyasi -Force
-            [IO.File]::WriteAllText($oturumLimit, $limitMetni, $utf8)
+        $onceki = $null; if (Test-Path -LiteralPath $oturumLimit) { try { $onceki = [IO.File]::ReadAllText($oturumLimit) | ConvertFrom-Json } catch { } }
+        $ortak = $null; if (Test-Path -LiteralPath $limitDosyasi) { try { $ortak = [IO.File]::ReadAllText($limitDosyasi) | ConvertFrom-Json } catch { } }
+        if (-not $ortak) { $ortak = New-Object PSObject; $onceki = $null }
+        $degisti = $false
+        foreach ($w in @($j.rate_limits.PSObject.Properties)) {
+            $e = $null; if ($onceki) { $e = $onceki.($w.Name) }
+            if ($e -and [string]$e.used_percentage -eq [string]$w.Value.used_percentage -and [string]$e.resets_at -eq [string]$w.Value.resets_at) { continue }
+            $ortak | Add-Member -NotePropertyName $w.Name -NotePropertyValue $w.Value -Force
+            $degisti = $true
         }
+        if ($degisti) {
+            $gecici = $limitDosyasi + '.' + $PID + '.tmp'
+            [IO.File]::WriteAllText($gecici, ($ortak | ConvertTo-Json -Depth 4 -Compress), $utf8)
+            Move-Item -LiteralPath $gecici -Destination $limitDosyasi -Force
+        }
+        [IO.File]::WriteAllText($oturumLimit, $limitMetni, $utf8)
     } catch { }
 }
 
@@ -125,15 +134,20 @@ if ($null -ne $cw.used_percentage) {
     if (-not $boyut) { $boyut = 200000 }
     $kul = [double]$cw.total_input_tokens
     if ($kul -le 0) { $kul = $boyut * $y / 100 }
-    elseif ($y -ge 3) {
-        $pencere = $kul * 100 / $y
-        foreach ($aday in 200000, 400000, 500000, 1000000) { if ([Math]::Abs($pencere - $aday) -le $aday * 0.12) { $pencere = $aday; break } }
-        $boyut = [Math]::Min($boyut, [Math]::Round($pencere / 1000) * 1000)
+    $bYol = Join-Path $env:LOCALAPPDATA ('RepoKurulum\gecis\baglam-' + ([string]$j.session_id -replace '[^A-Za-z0-9_-]', '') + '.json')
+    $pencere = 0; $gosterim = 0
+    if ([double]$cw.total_input_tokens -gt 0 -and $y -ge 2 -and $y -lt 10) {
+        foreach ($aday in 400000, 1000000, 200000) { if ($aday -le $boyut -and $aday -ge $kul * 100 / ($y + 0.5) -and $aday -le $kul * 100 / ($y - 0.5)) { $gosterim = $aday; break } }
     }
+    if ([double]$cw.total_input_tokens -gt 0 -and $y -ge 10 -and $y -le 100) {
+        $alt = $kul * 100 / ($y + 0.5); $ustS = $kul * 100 / ($y - 0.5); $pencere = $kul * 100 / $y
+        foreach ($aday in 200000, 400000, 500000, 1000000) { if ($aday -ge $alt -and $aday -le $ustS) { $pencere = $aday; break } }
+        $pencere = [Math]::Min($boyut, [Math]::Round($pencere / 1000) * 1000)
+    } elseif (Test-Path -LiteralPath $bYol) { try { $pencere = [double]([IO.File]::ReadAllText($bYol) | ConvertFrom-Json).pencere } catch { } }
+    if ($pencere -gt 0) { $boyut = $pencere } elseif ($gosterim -gt 0) { $boyut = $gosterim }
     try {
-        $bYol = Join-Path $env:LOCALAPPDATA ('RepoKurulum\gecis\baglam-' + ([string]$j.session_id -replace '[^A-Za-z0-9_-]', '') + '.json')
         New-Item -ItemType Directory -Force -Path (Split-Path $bYol) | Out-Null
-        [IO.File]::WriteAllText($bYol, ('{"token":' + [long]$kul + ',"pencere":' + [long]$(if ($y -ge 3) { $boyut } else { 0 }) + '}'), (New-Object System.Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText($bYol, ('{"token":' + [long]$kul + ',"pencere":' + [long]$pencere + '}'), (New-Object System.Text.UTF8Encoding($false)))
     } catch { }
     $baglam = ('Baglam: {0}{1:0}% [{2}]{3} {4}/{5} {6}kalan {7}{3}' -f (Renk $y), $y, (Cubuk $y), $RenkSifir, (Kisa $kul), (Kisa $boyut), $RenkGri, (Kisa ($boyut - $kul)))
 } else { $baglam = "${RenkGri}Baglam: -${RenkSifir}" }
