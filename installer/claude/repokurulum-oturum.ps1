@@ -542,7 +542,11 @@ if ($Devam) {
     Write-Host '  (Cikmak icin Claude icinde /exit yaz)'
     Write-Host ''
     if ($KuruMu) { Write-Output ('KURU CALISMA: claude --resume ' + [string]$k.id + ' HESAP=' + $h + ' CLAUDE_CONFIG_DIR=' + $env:CLAUDE_CONFIG_DIR + ' KLASOR=' + $klasor); exit 0 }
+    $env:CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG = '1'
+    $env:REPOKURULUM_GECIS = [string](Get-Random -Minimum 100000000 -Maximum 2000000000)
     & claude --resume ([string]$k.id)
+    $gecis = Join-Path $env:USERPROFILE '.claude\repokurulum-gecis.ps1'
+    if (Test-Path -LiteralPath (Join-Path $Kok ('gecis\istek-' + $env:REPOKURULUM_GECIS + '.json'))) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $gecis -Mod Sonra }
     Write-Host ''
     Write-Host '  Claude kapandi. Bu sekmeyi kapatabilirsin.'
     exit 0

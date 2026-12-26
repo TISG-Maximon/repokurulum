@@ -27,7 +27,11 @@ $oturum = [string]$girdi.session_id
 if (-not $oturum) { $oturum = 'bilinmiyor' }
 
 # Ayni oturum icin tek bekleyici
-$kilit = Join-Path $Kok ('limit-bekleyen-' + ($oturum -replace '[^A-Za-z0-9\-]', '') + '.txt')
+$HesapAdi = 'ana'; if ($env:CLAUDE_CONFIG_DIR) { $HesapAdi = Split-Path $env:CLAUDE_CONFIG_DIR -Leaf }
+$OturumDuz = $oturum -replace '[^A-Za-z0-9_\-]', ''
+$kilit = Join-Path $Kok ('limit-bekleyen-' + $OturumDuz + '-' + $HesapAdi + '.txt')
+$birak = Join-Path $Kok ('gecis\birak-' + $OturumDuz + '-' + $HesapAdi + '.txt')
+Remove-Item -LiteralPath $birak -Force
 # Kilit 30 sn'de bir tazelenir; 2 dakikadan eskiyse onceki bekleyici olmus demektir
 if ((Test-Path -LiteralPath $kilit) -and ((Get-Item -LiteralPath $kilit).LastWriteTime -gt (Get-Date).AddSeconds(-120))) {
     Log "Bu oturum icin zaten bekleyen var ($oturum), cikiliyor"
@@ -96,6 +100,7 @@ try {
     }
     while ((Get-Date) -lt $hedef) {
         Start-Sleep -Seconds 30
+        if (Test-Path -LiteralPath $birak) { Remove-Item -LiteralPath $birak -Force; Log "Baska hesaba gecildi, bekleme birakildi ($oturum)"; exit 0 }
         [IO.File]::WriteAllText($kilit, (Get-Date).ToString('o'), $Utf8)   # bekleyicinin canli oldugunu goster
     }
     Log "Sure doldu, Claude uyandiriliyor (oturum $oturum)"

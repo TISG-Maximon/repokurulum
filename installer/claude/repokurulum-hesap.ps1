@@ -24,6 +24,7 @@ if ($Liste) {
 $ad = Get-DuzAd $Ad
 if (-not $ad) { [Console]::Error.WriteLine('Hesap adi bos.'); exit 1 }
 if ($ad -eq 'ana') { exit 0 }
+if ($ad -eq 'gecis') { [Console]::Error.WriteLine("'gecis' ayar komutudur, hesap adi olamaz."); exit 1 }
 
 function Set-ProfilClaudeMd([string]$Ana, [string]$Profil) {
     $k = Join-Path $Ana 'CLAUDE.md'; $h = Join-Path $Profil 'CLAUDE.md'
@@ -36,18 +37,30 @@ function Set-ProfilClaudeMd([string]$Ana, [string]$Profil) {
     if ((Test-Path -LiteralPath $k) -and $mevcut -ceq [IO.File]::ReadAllText($k, $u)) { [IO.File]::WriteAllText($h, $ust, $u); return }
     [IO.File]::WriteAllText($h, $ust + "`n" + $mevcut, $u)
 }
+function Merge-Klasor([string]$Kaynak, [string]$Hedef) {
+    New-Item -ItemType Directory -Force -Path $Hedef | Out-Null
+    foreach ($o in @(Get-ChildItem -LiteralPath $Kaynak -Force)) {
+        $h = Join-Path $Hedef $o.Name
+        try {
+            if (-not (Test-Path -LiteralPath $h)) { Move-Item -LiteralPath $o.FullName -Destination $h -ErrorAction Stop; continue }
+            if ($o.PSIsContainer) { Merge-Klasor $o.FullName $h; continue }
+            if ($o.LastWriteTime -gt (Get-Item -LiteralPath $h -Force).LastWriteTime) { Copy-Item -LiteralPath $o.FullName -Destination $h -Force -ErrorAction Stop }
+            Remove-Item -LiteralPath $o.FullName -Force -ErrorAction Stop
+        } catch { [Console]::Error.WriteLine("Tasinamadi (kullanimda olabilir): $($o.FullName)") }
+    }
+    if (@(Get-ChildItem -LiteralPath $Kaynak -Force).Count -eq 0) { Remove-Item -LiteralPath $Kaynak -Force -ErrorAction SilentlyContinue }
+}
 $Profil = Join-Path $Kok $ad
 New-Item -ItemType Directory -Force -Path $Profil, $Ana | Out-Null
 
-foreach ($klasor in @('skills', 'agents', 'commands', 'plugins', 'projects', 'output-styles', 'rules')) {
+foreach ($klasor in @('skills', 'agents', 'commands', 'plugins', 'projects', 'output-styles', 'rules', 'tasks', 'file-history', 'plans')) {
     $hedef = Join-Path $Ana $klasor
     $bag = Join-Path $Profil $klasor
     New-Item -ItemType Directory -Force -Path $hedef | Out-Null
     $var = Get-Item -LiteralPath $bag -Force -ErrorAction SilentlyContinue
     if ($var -and -not ($var.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-        Get-ChildItem -LiteralPath $bag -Force | ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination $hedef -Force -ErrorAction SilentlyContinue }
-        Remove-Item -LiteralPath $bag -Recurse -Force
-        $var = $null
+        Merge-Klasor $bag $hedef
+        $var = Get-Item -LiteralPath $bag -Force -ErrorAction SilentlyContinue
     }
     if (-not $var) { New-Item -ItemType Junction -Path $bag -Target $hedef | Out-Null }
 }

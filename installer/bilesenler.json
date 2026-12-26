@@ -1,5 +1,5 @@
 {
-  "surum": "1.32.0",
+  "surum": "1.33.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; kurulum bunlardan kurulu araclarin kurallarini ~/.claude/rules/repokurulum-arac-kurallari.md dosyasina kendiliginden yazar (Claude her konusmada okur; CLAUDE.md'ye dokunulmaz). Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "kural_dosyasi": "rules/repokurulum-arac-kurallari.md",
@@ -2707,10 +2707,11 @@
       "kategori": "6. Claude ayarlari",
       "lisans": "-",
       "repo": "",
-      "aciklama": "Isimli hesap profilleri: 'claude-hesap is' o hesabin terminalini acar; ClaudeAc.bat hesap sorar. Skill, ajan, eklenti, MCP, ayar ve konusma gecmisi ortak; giris ve limit takibi hesaba ozel",
+      "aciklama": "Isimli hesap profilleri: 'claude-hesap is' o hesabin terminalini acar; ClaudeAc.bat hesap sorar. Skill, ajan, eklenti, MCP, ayar ve konusma gecmisi ortak; giris ve limit takibi hesaba ozel. Limit yaklasinca (%88) ya da /gecis yazinca terminalde hesap menusu: kalan haklar gorunur, secilen hesapla ayni konusma surer",
       "varsayilan": true,
       "gerekir": [
-        "claude"
+        "claude",
+        "durum-satiri"
       ],
       "kontrol": {
         "dosya": [
@@ -2726,12 +2727,53 @@
           },
           {
             "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/repokurulum-gecis.ps1",
+            "hedef": "%USERPROFILE%\\.claude\\repokurulum-gecis.ps1"
+          },
+          {
+            "tur": "dosya-kopyala",
+            "kaynak": "installer/claude/gecis.md",
+            "hedef": "%USERPROFILE%\\.claude\\commands\\gecis.md"
+          },
+          {
+            "tur": "dosya-kopyala",
             "kaynak": "installer/claude/claude-hesap.cmd",
             "hedef": "%USERPROFILE%\\.local\\bin\\claude-hesap.cmd"
+          },
+          {
+            "tur": "hook-ekle",
+            "olay": "Stop",
+            "isaret": "repokurulum-gecis",
+            "komut": "powershell -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%/.claude/repokurulum-gecis.ps1\" -Mod Dur",
+            "egik_cizgi": true,
+            "ozellikler": {
+              "async": true,
+              "timeout": 1800
+            }
+          },
+          {
+            "tur": "hook-ekle",
+            "olay": "StopFailure",
+            "matcher": "rate_limit",
+            "isaret": "repokurulum-gecis",
+            "komut": "powershell -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%/.claude/repokurulum-gecis.ps1\" -Mod Dur",
+            "egik_cizgi": true,
+            "ozellikler": {
+              "async": true,
+              "timeout": 1800
+            }
+          },
+          {
+            "tur": "hook-ekle",
+            "olay": "UserPromptExpansion",
+            "matcher": "gecis",
+            "isaret": "repokurulum-gecis",
+            "komut": "powershell -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%/.claude/repokurulum-gecis.ps1\" -Mod Dur",
+            "egik_cizgi": true
           }
         ]
       ],
-      "kurulum_notu": "Hesaplar: 'claude-hesap <ad>' (ornek: claude-hesap is). Yeni adla ilk acilista tarayicida o hesapla giris yap. 'ana' = mevcut varsayilan hesap. Profiller: %USERPROFILE%\\.claude-hesaplar",
+      "kurulum_notu": "Hesaplar: 'claude-hesap <ad>' (ornek: claude-hesap is). Yeni adla ilk acilista tarayicida o hesapla giris yap. 'ana' = mevcut varsayilan hesap. Profiller: %USERPROFILE%\\.claude-hesaplar. Hesap gecisi: Claude icinde /gecis yaz; limit yaklasinca menu kendiliginden acilir (ClaudeAc, claude-hesap ve Son Pencereler ile acilan pencerelerde). Ayar: 'claude-hesap gecis sor|otomatik|kapali'",
       "kurallar": [
         {
           "ihtiyac": "is-akisi",
@@ -2746,6 +2788,7 @@
           ],
           "nasil": [
             "Kullanıcıya yeni terminalde `claude-hesap <ad>` (ya da ClaudeAc.bat ile hesap seçmesini) söyle; aynı klasörde `/resume` ile bu konuşmaya devam edilir (konuşma geçmişi ortak)",
+            "Aynı konuşmaya başka hesapla devam: kullanıcı Claude içinde `/gecis` yazar; terminalde hesaplar kalan haklarıyla listelenir, seçilen hesapla aynı konuşma sürer (limit %88'e gelince menü kendiliğinden açılır). Ayar: `claude-hesap gecis sor|otomatik|kapali [eşik]`. Önceki düşünme notları yeni hesaba geçmez: uzun işlerde amacı, kararları ve sıradaki adımı projedeki ilerleme notunda tut",
             "Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır"
           ],
           "dogrula": "Durum satırının başında [hesap-adı] görünmeli; /status ile giriş yapılan hesabı kontrol et."

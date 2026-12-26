@@ -434,7 +434,7 @@ Araçları bu sırayla değerlendir: karpathy ilkeleri > dal-notlari skill'i (da
 - **Amaç:** Birden fazla Claude hesabı arasında geçiş (her hesabın ayrı girişi ve limiti, ortak araçlar ve konuşma geçmişi).
 - **Ne zaman:** Kullanıcı başka bir hesapla çalışmak istiyor ya da bir hesabın kullanım limiti doldu ve başka hesabı var
 - **Ne zaman değil:** Tek hesap varken; limit dolduğunda başka hesap yoksa limit-devam bekler
-- **Nasıl:** Kullanıcıya yeni terminalde `claude-hesap <ad>` (ya da ClaudeAc.bat ile hesap seçmesini) söyle; aynı klasörde `/resume` ile bu konuşmaya devam edilir (konuşma geçmişi ortak); Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır
+- **Nasıl:** Kullanıcıya yeni terminalde `claude-hesap <ad>` (ya da ClaudeAc.bat ile hesap seçmesini) söyle; aynı klasörde `/resume` ile bu konuşmaya devam edilir (konuşma geçmişi ortak); Aynı konuşmaya başka hesapla devam: kullanıcı Claude içinde `/gecis` yazar; terminalde hesaplar kalan haklarıyla listelenir, seçilen hesapla aynı konuşma sürer (limit %88'e gelince menü kendiliğinden açılır). Ayar: `claude-hesap gecis sor|otomatik|kapali [eşik]`. Önceki düşünme notları yeni hesaba geçmez: uzun işlerde amacı, kararları ve sıradaki adımı projedeki ilerleme notunda tut; Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır
 - **Doğrula:** Durum satırının başında [hesap-adı] görünmeli; /status ile giriş yapılan hesabı kontrol et.
 
 ### 7. **Claude sekmeleri**

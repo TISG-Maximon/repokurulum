@@ -3,6 +3,10 @@ REM repokurulum
 setlocal EnableExtensions
 set "BETIK=%USERPROFILE%\.claude\repokurulum-hesap.ps1"
 set "AD=%~1"
+if /i "%AD%"=="gecis" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%USERPROFILE%\.claude\repokurulum-gecis.ps1" -Mod Ayar -Deger "%~2" -Esik "%~3"
+  exit /b
+)
 if not defined AD (
   echo.
   echo  Kayitli hesaplar:
@@ -28,5 +32,7 @@ set ARG=%ARG% %1
 shift
 goto :arg
 :calis
+set "REPOKURULUM_GECIS=%RANDOM%%RANDOM%%RANDOM%1"
 call claude%ARG%
+if exist "%LOCALAPPDATA%\RepoKurulum\gecis\istek-%REPOKURULUM_GECIS%.json" powershell -NoProfile -ExecutionPolicy Bypass -File "%USERPROFILE%\.claude\repokurulum-gecis.ps1" -Mod Sonra
 endlocal

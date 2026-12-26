@@ -142,7 +142,9 @@ if not "%CLAUDEAC_GUNCELLEME%"=="0" (
   findstr /i /c:"Error" /c:"Failed" "%AYAR%\claude-update.txt" >nul && echo  Guncelleme yapilamadi; Claude mevcut surumle aciliyor. Ayrinti: %AYAR%\claude-update.txt
   echo.
 )
+set "REPOKURULUM_GECIS=%RANDOM%%RANDOM%%RANDOM%1"
 call "%ARAC%" %BAYRAK%
+if exist "%LOCALAPPDATA%\RepoKurulum\gecis\istek-%REPOKURULUM_GECIS%.json" powershell -NoProfile -ExecutionPolicy Bypass -File "%USERPROFILE%\.claude\repokurulum-gecis.ps1" -Mod Sonra
 echo.
 echo  %ARAC_ADI% kapandi.
 pause

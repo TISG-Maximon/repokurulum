@@ -136,6 +136,12 @@ Claude Code'a yetenek eklemenin 4 yolu var; bu repo dördünü de kullanır:
 - **Içerigini Gor**: dosya ağacı ve README. Bileşen listesinde bir satıra çift tıklamak da o bileşenin ayrıntılarını (ne kurduğu, kuralları, kaynağı) gösterir.
 - Mac'te kurulum menüsünde `r`.
 
+### 2.4d Hesaplar arasında geçiş
+- İkinci hesabı bağlamak: `ClaudeAc.bat`'ta (ya da `claude-hesap <ad>` ile) yeni bir ad yaz, tarayıcıda o hesapla giriş yap.
+- Claude içinde `/gecis` yaz: terminalde hesapların kalan 5 saatlik ve haftalık hakları listelenir, numarasını seçtiğin hesapla **aynı konuşma** sürer. Limit %88'e gelince menü kendiliğinden açılır.
+- Korunan: konuşma, proje hafızası, dosyalar, görev listesi. Korunmayan: Claude'un önceki düşünme notları ve o anda çalışan arka plan işleri.
+- Yalnız kendi hesaplarınla kullan. Ayar: `claude-hesap gecis sor|otomatik|kapali [eşik]`.
+
 ### 2.4b Anahtarları yeni bilgisayara taşıma
 - Eski PC'de Repo Kurulum > **Anahtarlari Aktar** > **Disa aktar**: API anahtarların ve GitHub hesapların, belirlediğin şifreyle şifrelenmiş tek bir `.rka` dosyasına kaydedilir.
 - Yeni PC'de Repo Kurulum > **Anahtarlari Aktar** > **Ice aktar**: dosyayı ve şifreyi ver. Anahtarlar tanımlanır, GitHub hesapları yeniden bağlanır; kurulum anahtar sormaz.
