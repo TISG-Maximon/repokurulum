@@ -605,7 +605,7 @@ jobs:
           $u8 = New-Object Text.UTF8Encoding($false)
           $cl = "$env:USERPROFILE\.claude"; $hk = "$env:USERPROFILE\.claude-hesaplar\is-hesabi"; $rk = "$env:LOCALAPPDATA\RepoKurulum"
           $st = Get-Content "$cl\settings.json" -Raw | ConvertFrom-Json
-          foreach ($o in 'Stop', 'StopFailure', 'UserPromptExpansion') { if (@($st.hooks.$o | ForEach-Object { $_.hooks } | Where-Object { $_.command -like '*repokurulum-gecis*' }).Count -ne 1) { $hata += "kanca yok: $o" } }
+          foreach ($o in 'Stop', 'StopFailure', 'UserPromptExpansion') { $bek = 1; if ($o -eq 'Stop') { $bek = 2 }; if (@($st.hooks.$o | ForEach-Object { $_.hooks } | Where-Object { $_.command -like '*repokurulum-gecis*' }).Count -ne $bek) { $hata += "kanca yok: $o" } }
           if (@($st.hooks.StopFailure | ForEach-Object { $_.hooks } | Where-Object { $_.command -like '*repokurulum-limit-devam*' }).Count -ne 1) { $hata += 'limit-devam kancasi silinmis' }
           if (-not (Test-Path "$cl\commands\gecis.md")) { $hata += '/gecis komutu yok' }
           foreach ($k in 'tasks', 'file-history', 'plans') { $it = Get-Item "$hk\$k" -Force -ErrorAction SilentlyContinue; if (-not $it -or -not ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $hata += "ortak klasor yok: $k" } }
@@ -621,6 +621,12 @@ jobs:
             string d = Environment.GetEnvironmentVariable("SAHTE_DIZIN"); string s = String.Join(" ", a);
             File.AppendAllText(Path.Combine(d, "cagri.txt"), s + " |HESAP=" + Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") + "|DIYALOG=" + Environment.GetEnvironmentVariable("CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG") + "|DIZIN=" + Directory.GetCurrentDirectory() + "\r\n");
             if (s.Contains("--resume")) return;
+            string gn = Path.Combine(d, "girdi-not.json");
+            if (File.Exists(gn)) {
+              var q = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Environment.GetEnvironmentVariable("USERPROFILE") + "\\.claude\\repokurulum-gecis.ps1\" -Mod Not");
+              q.UseShellExecute = false; q.RedirectStandardInput = true; q.RedirectStandardOutput = true; var sw = Stopwatch.StartNew(); var y = Process.Start(q); y.StandardInput.Write(File.ReadAllText(gn)); y.StandardInput.Close();
+              File.WriteAllText(Path.Combine(d, "not-cikti.txt"), y.StandardOutput.ReadToEnd() + "\r\nSURE=" + sw.ElapsedMilliseconds);
+            }
             var p = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Environment.GetEnvironmentVariable("USERPROFILE") + "\\.claude\\repokurulum-gecis.ps1\" -Mod Dur");
             p.UseShellExecute = false; p.RedirectStandardInput = true; var x = Process.Start(p); x.StandardInput.Write(File.ReadAllText(Path.Combine(d, "girdi.json"))); x.StandardInput.Close();
             Thread.Sleep(45000); File.AppendAllText(Path.Combine(d, "cagri.txt"), "KAPANMADI\r\n");
@@ -631,9 +637,9 @@ jobs:
           $yaratilan = @()
           foreach ($c in "$cl\.credentials.json", "$hk\.credentials.json") { if (-not (Test-Path $c)) { [IO.File]::WriteAllText($c, '{}'); $yaratilan += $c } }
           $simdi = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-          [IO.File]::WriteAllText("$rk\limit-durum.json", '{"five_hour":{"used_percentage":91,"resets_at":' + ($simdi + 7200) + '}}')
+          [IO.File]::WriteAllText("$rk\limit-durum.json", '{"five_hour":{"used_percentage":87,"resets_at":' + ($simdi + 7200) + '}}')
           [IO.File]::WriteAllText("$rk\limit-durum-is-hesabi.json", '{"five_hour":{"used_percentage":20,"resets_at":' + ($simdi + 7200) + '}}')
-          $id = '22222222-aaaa-4bbb-8ccc-000000000001'; $tr = "$t\$id.jsonl"; [IO.File]::WriteAllText($tr, '{}')
+          $id = '22222222-aaaa-4bbb-8ccc-000000000001'; $tr = "$t\$id.jsonl"; $trBos = '{"type":"user","isSidechain":false,"message":{"role":"user","content":"is"}}' + "`n" + '{"type":"assistant","isSidechain":false,"message":{"role":"assistant","content":[{"type":"text","text":"tamam"}]}}' + "`n"; [IO.File]::WriteAllText($tr, $trBos)
           $env:REPOKURULUM_GECIS_TEST = '1'
           $calis = {
             param($ek, $secim)
@@ -647,14 +653,34 @@ jobs:
             return ($cikti + "`n#CAGRI`n" + $c)
           }
           $no = [string](1 + [array]::IndexOf([string[]](@('ana') + @(Get-ChildItem "$env:USERPROFILE\.claude-hesaplar" -Directory | Where-Object { Test-Path "$($_.FullName)\.credentials.json" } | ForEach-Object { $_.Name } | Sort-Object)), 'is-hesabi'))
-          $a = & $calis @{ hook_event_name = 'Stop' } $no
-          if ($a -notmatch [regex]::Escape("--resume $id --effort high |HESAP=$hk|DIYALOG=1|DIZIN=$t")) { $hata += 'esik: ayni konusma diger hesapla acilmadi' }
+          New-Item -ItemType Directory -Force "$rk\gecis" | Out-Null
+          [IO.File]::WriteAllText("$rk\gecis\baglam-$id.json", '{"token":700000,"pencere":1000000}')
+          [IO.File]::WriteAllText("$t\girdi-not.json", (@{ hook_event_name = 'Stop'; session_id = $id; transcript_path = $tr; cwd = $t; prompt_id = 'p1'; last_assistant_message = 'tamam'; stop_hook_active = $false; background_tasks = @() } | ConvertTo-Json -Compress -Depth 5), $u8)
+          $trk = [string][char]0x015F + 'antiye i' + [char]0x015F + 'i'
+          $a = & $calis @{ hook_event_name = 'Stop'; prompt_id = 'p1'; stop_hook_active = $true; last_assistant_message = "[[REPOKURULUM-DEVIR]]`nAMAC: $trk`n[[DEVIR-SONU]]" } $no
+          $nc = [IO.File]::ReadAllText("$t\not-cikti.txt"); Write-Host $nc
+          if ($nc -notmatch '"additionalContext":".*REPOKURULUM-DEVIR') { $hata += 'devir notu istenmedi (1M baglamda esik 85 olmali)' }
+          if ([int]([regex]::Match($nc, 'SURE=(\d+)').Groups[1].Value) -gt 15000) { $hata += 'not kancasi cok yavas' }
+          if (-not [IO.File]::ReadAllText("$rk\gecis\devir-$id.md", $u8).Contains($trk)) { $hata += 'devir notu Turkce karakterle kaydedilmedi' }
+          if ($a -notmatch [regex]::Escape("--resume $id --effort high --autocompact 1000000 --append-system-prompt HESAP GECISI KURALI") -or $a -notmatch 'onayimi bekle\. \|' -or $a -notmatch [regex]::Escape("|HESAP=$hk|DIYALOG=1|DIZIN=$t")) { $hata += 'esik: ayni konusma diger hesapla, ozet istemiyle acilmadi' }
+          if ($a -notmatch 'Buyuk baglam') { $hata += 'menude 1M uyarisi yok' }
+          Remove-Item "$t\girdi-not.json", "$rk\gecis\istendi-*", "$rk\gecis\soruldu-*", "$rk\gecis\devir-*" -Force
+          [IO.File]::WriteAllText("$rk\gecis\baglam-$id.json", '{"token":300000,"pencere":400000}')
+          $env:REPOKURULUM_GECIS = '987654321'
+          $az = (@{ hook_event_name = 'Stop'; session_id = $id; transcript_path = $tr; cwd = $t; last_assistant_message = 'x' } | ConvertTo-Json -Compress) | & powershell -NoProfile -ExecutionPolicy Bypass -File "$cl\repokurulum-gecis.ps1" -Mod Not | Out-String
+          if ($az.Trim()) { $hata += '400K baglamda %87 iken not istendi (esik 90 olmali)' }
+          $env:REPOKURULUM_GECIS = ''
           if ($a -notmatch 'is-hesabi\s+.*%80') { $hata += 'menude kalan hak gorunmuyor' }
           $b = & $calis @{ hook_event_name = 'StopFailure'; error = 'rate_limit'; last_assistant_message = "You've hit your session limit" } $no
-          if ($b -notmatch 'KALDIGIN YERDEN devam et' -or $b -notmatch [regex]::Escape("|HESAP=$hk|")) { $hata += 'limit: is kaldigi yerden devam etmedi' }
+          if ($b -notmatch 'NEREDE KALDIK' -or $b -match '--autocompact' -or $b -notmatch [regex]::Escape("|HESAP=$hk|")) { $hata += 'limit: yeni hesap ozetle acilmadi' }
           $c = & $calis @{ hook_event_name = 'UserPromptExpansion'; command_name = 'gecis' } 'enter'
           if ($c -notmatch '"decision":"block"' -or $c -notmatch [regex]::Escape("--resume $id --effort high |HESAP=|")) { $hata += '/gecis: menu ya da ayni hesapta kalma calismadi' }
-          foreach ($x in $a, $b, $c) { if ($x -match 'KAPANMADI') { $hata += 'Claude kapatilmadi' } }
+          $e = & $calis @{ hook_event_name = 'UserPromptExpansion'; command_name = 'gecis'; command_args = 'is-hesabi' } 'yok'
+          if ($e -match 'Hangi hesapla' -or $e -notmatch [regex]::Escape("|HESAP=$hk|")) { $hata += '/gecis <ad> dogrudan gecmedi' }
+          [IO.File]::WriteAllText("$rk\limit-durum.json", '{"five_hour":{"used_percentage":100,"resets_at":' + ($simdi + 7200) + '}}')
+          $f = & $calis @{ hook_event_name = 'StopFailure'; error = 'rate_limit'; agent_id = 'ajan1'; agent_type = 'workflow-subagent' } $no
+          if ($f -notmatch 'Kullanim limiti doldu' -or $f -match 'KAPANMADI') { $hata += 'ultracode ajanlari limitte duraklayinca menu acilmadi' }
+          foreach ($x in $a, $b, $c, $e) { if ($x -match 'KAPANMADI') { $hata += 'Claude kapatilmadi' } }
           $env:REPOKURULUM_GECIS = '123456789'
           $mesgul = (@{ hook_event_name = 'Stop'; session_id = '33333333-aaaa'; transcript_path = $tr; cwd = $t; background_tasks = @(@{ id = 'x' }) } | ConvertTo-Json -Compress -Depth 5)
           $mesgul | & powershell -NoProfile -ExecutionPolicy Bypass -File "$cl\repokurulum-gecis.ps1" -Mod Dur

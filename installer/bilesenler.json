@@ -1,5 +1,5 @@
 {
-  "surum": "1.33.1",
+  "surum": "1.34.0",
   "aciklama": "RepoKurulum bilesen listesi. Yeni bir arac eklerken 'kurallar' alanina ne ise yaradigini ve hangi ihtiyacta kacinci sirada denenecegini yaz; kurulum bunlardan kurulu araclarin kurallarini ~/.claude/rules/repokurulum-arac-kurallari.md dosyasina kendiliginden yazar (Claude her konusmada okur; CLAUDE.md'ye dokunulmaz). Sira onemlidir: bagimliliklar once gelmelidir.",
   "kural_basligi": "Araç seçim kuralları",
   "kural_dosyasi": "rules/repokurulum-arac-kurallari.md",
@@ -2711,7 +2711,7 @@
       "kategori": "6. Claude ayarlari",
       "lisans": "-",
       "repo": "",
-      "aciklama": "Isimli hesap profilleri: 'claude-hesap is' o hesabin terminalini acar; ClaudeAc.bat hesap sorar. Skill, ajan, eklenti, MCP, ayar ve konusma gecmisi ortak; giris ve limit takibi hesaba ozel. Limit yaklasinca (%88) ya da /gecis yazinca terminalde hesap menusu: kalan haklar gorunur, secilen hesapla ayni konusma surer",
+      "aciklama": "Isimli hesap profilleri: 'claude-hesap is' o hesabin terminalini acar; ClaudeAc.bat hesap sorar. Skill, ajan, eklenti, MCP, ayar ve konusma gecmisi ortak; giris ve limit takibi hesaba ozel. Limit %90 olunca Claude devir notu yazar; sonra ya da /gecis yazinca terminalde hesap menusu: kalan haklar gorunur, secilen hesap once ozet verip onay bekler, ayni konusma surer",
       "varsayilan": true,
       "gerekir": [
         "claude",
@@ -2747,12 +2747,22 @@
           {
             "tur": "hook-ekle",
             "olay": "Stop",
-            "isaret": "repokurulum-gecis",
+            "isaret": "-Mod Dur",
             "komut": "powershell -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%/.claude/repokurulum-gecis.ps1\" -Mod Dur",
             "egik_cizgi": true,
             "ozellikler": {
               "async": true,
               "timeout": 1800
+            }
+          },
+          {
+            "tur": "hook-ekle",
+            "olay": "Stop",
+            "isaret": "-Mod Not",
+            "komut": "powershell -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%/.claude/repokurulum-gecis.ps1\" -Mod Not",
+            "egik_cizgi": true,
+            "ozellikler": {
+              "timeout": 20
             }
           },
           {
@@ -2792,7 +2802,7 @@
           ],
           "nasil": [
             "Kullanıcıya yeni terminalde `claude-hesap <ad>` (ya da ClaudeAc.bat ile hesap seçmesini) söyle; aynı klasörde `/resume` ile bu konuşmaya devam edilir (konuşma geçmişi ortak)",
-            "Aynı konuşmaya başka hesapla devam: kullanıcı Claude içinde `/gecis` yazar; terminalde hesaplar kalan haklarıyla listelenir, seçilen hesapla aynı konuşma sürer (limit %88'e gelince menü kendiliğinden açılır). Ayar: `claude-hesap gecis sor|otomatik|kapali [eşik]`. Önceki düşünme notları yeni hesaba geçmez: uzun işlerde amacı, kararları ve sıradaki adımı projedeki ilerleme notunda tut",
+            "Aynı konuşmaya başka hesapla devam: kullanıcı Claude içinde `/gecis` yazar; terminalde hesaplar kalan haklarıyla listelenir, seçilen hesapla aynı konuşma sürer (limit %90'a, 400 bin token üstü bağlamda %85'e gelince önce devir notu istenir, sonra menü açılır). Ayar: `claude-hesap gecis sor|otomatik|kapali [eşik]`. Önceki düşünme notları yeni hesaba geçmez: uzun işlerde amacı, kararları ve sıradaki adımı projedeki ilerleme notunda tut. Hesap değişince önce özet ver ve kullanıcı `devam` yazana kadar işe başlama",
             "Hesap adları: `claude-hesap` (adsız) listeyi gösterir; 'ana' varsayılan hesaptır"
           ],
           "dogrula": "Durum satırının başında [hesap-adı] görünmeli; /status ile giriş yapılan hesabı kontrol et."

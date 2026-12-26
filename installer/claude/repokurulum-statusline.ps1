@@ -17,7 +17,18 @@ if ($j.rate_limits) {
     try {
         $limitDosyasi = Join-Path $env:LOCALAPPDATA ('RepoKurulum\limit-durum' + $HesapEk + '.json')
         New-Item -ItemType Directory -Force -Path (Split-Path $limitDosyasi) | Out-Null
-        [IO.File]::WriteAllText($limitDosyasi, ($j.rate_limits | ConvertTo-Json -Depth 4 -Compress), (New-Object System.Text.UTF8Encoding($false)))
+        $limitMetni = ($j.rate_limits | ConvertTo-Json -Depth 4 -Compress)
+        $gecisDizin = Join-Path $env:LOCALAPPDATA 'RepoKurulum\gecis'
+        New-Item -ItemType Directory -Force -Path $gecisDizin | Out-Null
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        $oturumLimit = Join-Path $gecisDizin ('limit-' + ([string]$j.session_id -replace '[^A-Za-z0-9_-]', '') + $HesapEk + '.txt')
+        $onceki = ''; if (Test-Path -LiteralPath $oturumLimit) { $onceki = [IO.File]::ReadAllText($oturumLimit) }
+        if ($onceki -cne $limitMetni -or -not (Test-Path -LiteralPath $limitDosyasi)) {
+            $gecici = $limitDosyasi + '.' + $PID + '.tmp'
+            [IO.File]::WriteAllText($gecici, $limitMetni, $utf8)
+            Move-Item -LiteralPath $gecici -Destination $limitDosyasi -Force
+            [IO.File]::WriteAllText($oturumLimit, $limitMetni, $utf8)
+        }
     } catch { }
 }
 
@@ -112,7 +123,18 @@ if ($null -ne $cw.used_percentage) {
     $y = [double]$cw.used_percentage
     $boyut = [double]$cw.context_window_size
     if (-not $boyut) { $boyut = 200000 }
-    $kul = $boyut * $y / 100
+    $kul = [double]$cw.total_input_tokens
+    if ($kul -le 0) { $kul = $boyut * $y / 100 }
+    elseif ($y -ge 3) {
+        $pencere = $kul * 100 / $y
+        foreach ($aday in 200000, 400000, 500000, 1000000) { if ([Math]::Abs($pencere - $aday) -le $aday * 0.12) { $pencere = $aday; break } }
+        $boyut = [Math]::Min($boyut, [Math]::Round($pencere / 1000) * 1000)
+    }
+    try {
+        $bYol = Join-Path $env:LOCALAPPDATA ('RepoKurulum\gecis\baglam-' + ([string]$j.session_id -replace '[^A-Za-z0-9_-]', '') + '.json')
+        New-Item -ItemType Directory -Force -Path (Split-Path $bYol) | Out-Null
+        [IO.File]::WriteAllText($bYol, ('{"token":' + [long]$kul + ',"pencere":' + [long]$(if ($y -ge 3) { $boyut } else { 0 }) + '}'), (New-Object System.Text.UTF8Encoding($false)))
+    } catch { }
     $baglam = ('Baglam: {0}{1:0}% [{2}]{3} {4}/{5} {6}kalan {7}{3}' -f (Renk $y), $y, (Cubuk $y), $RenkSifir, (Kisa $kul), (Kisa $boyut), $RenkGri, (Kisa ($boyut - $kul)))
 } else { $baglam = "${RenkGri}Baglam: -${RenkSifir}" }
 

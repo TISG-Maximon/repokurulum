@@ -74,6 +74,16 @@ foreach ($dosya in @('settings.json', 'keybindings.json')) {
     }
 }
 
+try {
+    $aAyar = Join-Path $Ana 'settings.json'; $pAyar = Join-Path $Profil 'settings.json'
+    if ((Test-Path -LiteralPath $aAyar) -and (Test-Path -LiteralPath $pAyar)) {
+        $as = [IO.File]::ReadAllText($aAyar) | ConvertFrom-Json; $eskiMetin = [IO.File]::ReadAllText($pAyar); $ps = $eskiMetin | ConvertFrom-Json
+        foreach ($alan in @('hooks', 'statusLine', 'enabledPlugins', 'extraKnownMarketplaces')) { if ($as.PSObject.Properties[$alan]) { $ps | Add-Member -NotePropertyName $alan -NotePropertyValue $as.$alan -Force } }
+        $yeniMetin = $ps | ConvertTo-Json -Depth 32
+        if ($yeniMetin -cne $eskiMetin) { $zaman = (Get-Item -LiteralPath $pAyar).LastWriteTime; [IO.File]::WriteAllText($pAyar, $yeniMetin, (New-Object System.Text.UTF8Encoding($false))); (Get-Item -LiteralPath $pAyar).LastWriteTime = $zaman }
+    }
+} catch { [Console]::Error.WriteLine("Ayarlar aktarilamadi: $($_.Exception.Message)") }
+
 $anaJson = Join-Path $env:USERPROFILE '.claude.json'
 $profilJson = Join-Path $Profil '.claude.json'
 if (Test-Path -LiteralPath $anaJson) {

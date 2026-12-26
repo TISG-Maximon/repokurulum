@@ -22,6 +22,7 @@ function Log([string]$m) {
 }
 
 try { $girdi = [Console]::In.ReadToEnd() | ConvertFrom-Json } catch { exit 0 }
+if ($girdi.agent_id) { exit 0 }
 if ($girdi.error -and $girdi.error -ne 'rate_limit') { exit 0 }
 $oturum = [string]$girdi.session_id
 if (-not $oturum) { $oturum = 'bilinmiyor' }

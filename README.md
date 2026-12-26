@@ -138,8 +138,11 @@ Claude Code'a yetenek eklemenin 4 yolu var; bu repo dördünü de kullanır:
 
 ### 2.4d Hesaplar arasında geçiş
 - İkinci hesabı bağlamak: `ClaudeAc.bat`'ta (ya da `claude-hesap <ad>` ile) yeni bir ad yaz, tarayıcıda o hesapla giriş yap.
-- Claude içinde `/gecis` yaz: terminalde hesapların kalan 5 saatlik ve haftalık hakları listelenir, numarasını seçtiğin hesapla **aynı konuşma** sürer. Limit %88'e gelince menü kendiliğinden açılır.
-- Korunan: konuşma, proje hafızası, dosyalar, görev listesi. Korunmayan: Claude'un önceki düşünme notları ve o anda çalışan arka plan işleri.
+- Claude içinde `/gecis` yaz: terminalde hesapların kalan hakları listelenir, numarasını seçtiğin hesapla **aynı konuşma** sürer. `/gecis ikinci` menüsüz doğrudan geçer (Remote Control ile uzaktan da).
+- Limit %90'a gelince (400 bin token üstü bağlamda %85) Claude önce bir **devir notu** yazar, arka planda iş yoksa menü açılır. Limit birden dolarsa menü notsuz açılır.
+- Yeni hesap önce **nerede kaldığını ve ne yapacağını özetler**, sen `devam` yazana kadar beklemesi istenir. Seçim yapmazsan limit yenilenince aynı hesap kendiliğinden sürer.
+- Korunan: konuşma, proje hafızası, dosyalar, görev listesi, özetleme penceresi (400K/1M), yarım kalan workflow'ların biten kısmı. Korunmayan: önceki düşünme notları ve o anda çalışan ajanlar (kaldıkları yerden yeniden başlatılır).
+- Remote Control: geçişten sonra tarayıcıda yeni hesapla `claude.ai/code`'u aç; eski hesapta konuşma canlı kalmaz. Her hesapta Remote Control bir kez elle açılmalıdır.
 - Yalnız kendi hesaplarınla kullan. Ayar: `claude-hesap gecis sor|otomatik|kapali [eşik]`.
 
 ### 2.4b Anahtarları yeni bilgisayara taşıma

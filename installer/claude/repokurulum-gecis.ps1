@@ -29,10 +29,10 @@ function Save-Json([string]$Yol, $Veri) {
 }
 function Read-Ayar {
     $a = Read-Json $AyarDosya
-    $s = [pscustomobject]@{ mod = 'sor'; esik = 88 }
+    $s = [pscustomobject]@{ mod = 'sor'; esik = 0 }
     if ($a) {
         if (@('sor', 'otomatik', 'kapali') -contains [string]$a.mod) { $s.mod = [string]$a.mod }
-        if ([int]$a.esik -ge 50 -and [int]$a.esik -le 99) { $s.esik = [int]$a.esik }
+        if ([int]$a.esik -ge 50 -and [int]$a.esik -le 99 -and [int]$a.esik -ne 88) { $s.esik = [int]$a.esik }
     }
     return $s
 }
@@ -58,6 +58,80 @@ function Get-Doluluk([string]$Ad) {
         if ($y -gt $s.Yuzde) { $s.Yuzde = $y; $s.Pencere = $p[1]; $s.Sifir = [long]$w.resets_at }
     }
     return $s
+}
+function Get-Baglam([string]$Oturum) {
+    $b = Read-Json (Join-Path $Dizin ('baglam-' + $Oturum + '.json'))
+    $s = @{ Token = 0L; Pencere = 0L }
+    if ($b) { $s.Token = [long]$b.token; $s.Pencere = [long]$b.pencere }
+    return $s
+}
+function Get-Esik($Ayar, $Baglam) {
+    if ($Ayar.esik -gt 0) { return [int]$Ayar.esik }
+    if ($Baglam.Token -gt 400000) { return 85 }
+    return 90
+}
+function Get-Asanlar([string]$Ad, [int]$Sinir) {
+    $ek = ''; if ($Ad -ne 'ana') { $ek = '-' + $Ad }
+    $l = Read-Json (Join-Path $Kok ('limit-durum' + $ek + '.json'))
+    $s = @{}
+    if (-not $l) { return $s }
+    foreach ($p in 'five_hour', 'seven_day') {
+        $w = $l.$p
+        if ($w -and $null -ne $w.used_percentage -and [long]$w.resets_at -gt (Get-SimdiSn) -and [double]$w.used_percentage -ge $Sinir) { $s[$p] = [long]$w.resets_at }
+    }
+    return $s
+}
+function Test-Kayitli($Kayit, $Asan) {
+    if (-not $Kayit) { return $false }
+    foreach ($p in $Asan.Keys) { if ([long]$Kayit.$p -lt ([long]$Asan[$p] - 1800)) { return $false } }
+    return $true
+}
+function Save-Kayit([string]$Yol, $Asan, $Ek) {
+    $k = [ordered]@{}
+    $e = Read-Json $Yol
+    foreach ($p in 'five_hour', 'seven_day') { $k[$p] = 0L; if ($e) { $k[$p] = [long]$e.$p }; if ($Asan.ContainsKey($p)) { $k[$p] = [long]$Asan[$p] } }
+    if ($Ek) { foreach ($a in $Ek.Keys) { $k[$a] = $Ek[$a] } }
+    Save-Json $Yol ([pscustomobject]$k)
+}
+function Test-Bosta([string]$Yol) {
+    if (-not $Yol -or -not (Test-Path -LiteralPath $Yol)) { return $false }
+    $fs = $null
+    try {
+        $fs = New-Object IO.FileStream($Yol, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]'ReadWrite, Delete'))
+        $n = [int][Math]::Min([long]$fs.Length, [long]2MB)
+        [void]$fs.Seek(-$n, [IO.SeekOrigin]::End)
+        $b = New-Object byte[] $n; $o = 0
+        while ($o -lt $n) { $x = $fs.Read($b, $o, $n - $o); if ($x -le 0) { break }; $o += $x }
+        $satirlar = $Utf8.GetString($b, 0, $o) -split "`n"
+    } catch { return $false } finally { if ($fs) { $fs.Dispose() } }
+    for ($i = $satirlar.Count - 1; $i -ge 0; $i--) {
+        $t = $satirlar[$i]
+        if ($t -notmatch '"type"\s*:\s*"(user|assistant)"' -or $t -match '"isSidechain"\s*:\s*true') { continue }
+        try { $j = $t | ConvertFrom-Json } catch { continue }
+        if (@('user', 'assistant') -notcontains [string]$j.type) { continue }
+        if ([string]$j.type -eq 'user') { return $false }
+        return (@($j.message.content | Where-Object { [string]$_.type -eq 'tool_use' }).Count -eq 0)
+    }
+    return $false
+}
+function Get-YarimIsler([string]$Transkript, $Gorevler) {
+    $l = @()
+    $d = Join-Path ($Transkript -replace '\.jsonl$', '') 'subagents'
+    $wd = Join-Path $d 'workflows'
+    if (Test-Path -LiteralPath $wd) {
+        foreach ($k in @(Get-ChildItem -LiteralPath $wd -Directory -Filter 'wf_*' | Sort-Object LastWriteTime -Descending | Select-Object -First 12)) {
+            $j = Join-Path $k.FullName 'journal.jsonl'
+            if (-not (Test-Path -LiteralPath $j)) { continue }
+            $m = ''; try { $fs = New-Object IO.FileStream($j, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]'ReadWrite, Delete')); $sr = New-Object IO.StreamReader($fs, $Utf8); $m = $sr.ReadToEnd(); $sr.Dispose() } catch { }
+            $bas = [regex]::Matches($m, '(?m)^\{"type":"started"').Count; $bit = [regex]::Matches($m, '(?m)^\{"type":"result"').Count
+            if ($bas -le $bit) { continue }
+            $b = @(Get-ChildItem -LiteralPath (Join-Path ($Transkript -replace '\.jsonl$', '') 'workflows\scripts') -Filter ('*' + $k.Name + '.js') | Select-Object -First 1)
+            $yol = ''; if ($b.Count) { $yol = $b[0].FullName }
+            $l += ('workflow runId=' + $k.Name + ' biten ajan=' + $bit + '/' + $bas + ' betik=' + $yol)
+        }
+    }
+    foreach ($g in @($Gorevler | Where-Object { $_ })) { $l += ([string]$g.type + ' id=' + [string]$g.id + ' ' + ([string]$g.description -replace '[\r\n"]', ' ') + ' (' + [string]$g.status + ')') }
+    return @($l | Select-Object -First 20)
 }
 function Get-ClaudeSureci {
     if ($TestMi -and $env:REPOKURULUM_GECIS_SUREC -match '^\d+$') { return [int]$env:REPOKURULUM_GECIS_SUREC }
@@ -149,6 +223,13 @@ function Show-Menu($Istek) {
     }
     Write-Host ''
     Write-Host '  Kullanilmayan hesaplarda deger, o hesabin son kullanimindaki kayittir.' -ForegroundColor DarkGray
+    $tk = [long]$Istek.token
+    if ($tk -gt 0) {
+        $pn = ''; if ([long]$Istek.pencere -gt 0) { $pn = ', ozetleme siniri yaklasik ' + [int]([long]$Istek.pencere / 1000) + ' bin' }
+        Write-Host ('  Konusma boyutu: ' + [int]($tk / 1000) + ' bin token' + $pn + '. Yeni hesap ilk mesajda bunu bastan okur.') -ForegroundColor DarkGray
+        if ($tk -gt 400000) { Write-Host '  UYARI: Buyuk baglam (1M). Ilk mesaj secilen hesabin kotasindan cok yer; hakki en cok kalan hesabi sec.' -ForegroundColor Yellow }
+    }
+    if ([string]$Istek.devir) { Write-Host '  Devir notu yazildi: yeni hesap once ozet verip onayini bekleyecek.' -ForegroundColor DarkGray }
     $son = 0L
     if ($limit) {
         $son = [long]$Istek.sifir + 90
@@ -164,75 +245,153 @@ function Show-Menu($Istek) {
     }
 }
 
-function Save-Istek($G, [string]$Sekme, [string]$Hesap, [string]$Neden, [long]$Sifir) {
-    $efor = [string]$G.effort.level
+function Save-Istek($G, [string]$Sekme, [string]$Hesap, [string]$Neden, [long]$Sifir, [string]$Secilen = '') {
+    $efor = ''
+    if (-not $G.agent_id) { $efor = [string]$G.effort.level }
     $ey = Join-Path $Dizin ('efor-' + $Sekme + '.txt')
     if (-not $efor -and (Test-Path -LiteralPath $ey)) { $efor = [IO.File]::ReadAllText($ey).Trim() }
     if ($efor -notmatch '^(low|medium|high|xhigh|max)$') { $efor = '' }
-    Save-Json (Join-Path $Dizin ('istek-' + $Sekme + '.json')) ([pscustomobject][ordered]@{ oturum = [string]$G.session_id; eski = $Hesap; klasor = [string]$G.cwd; transkript = [string]$G.transcript_path; efor = $efor; neden = $Neden; sifir = $Sifir; zaman = (Get-SimdiSn) })
-    [IO.File]::WriteAllText((Join-Path $Dizin ('birak-' + [string]$G.session_id + '-' + $Hesap + '.txt')), '1', $Utf8)
+    $o = [string]$G.session_id
+    $bg = Get-Baglam $o
+    $devir = Join-Path $Dizin ('devir-' + $o + '.md')
+    if (-not (Test-Path -LiteralPath $devir)) { $devir = '' }
+    Save-Json (Join-Path $Dizin ('istek-' + $Sekme + '.json')) ([pscustomobject][ordered]@{ oturum = $o; eski = $Hesap; klasor = [string]$G.cwd; transkript = [string]$G.transcript_path; efor = $efor; neden = $Neden; sifir = $Sifir; token = $bg.Token; pencere = $bg.Pencere; devir = $devir; yarim = @(Get-YarimIsler ([string]$G.transcript_path) $null).Count; uzak = (Test-Uzak); secilen = $Secilen; zaman = (Get-SimdiSn) })
+    [IO.File]::WriteAllText((Join-Path $Dizin ('birak-' + $o + '-' + $Hesap + '.txt')), '1', $Utf8)
 }
 function Write-Engel([string]$Metin) { [Console]::Out.Write((ConvertTo-Json -Compress ([pscustomobject]@{ decision = 'block'; reason = $Metin }))) }
-
-if ($Mod -eq 'Dur') {
+function Read-Girdi {
     try {
         $ms = New-Object IO.MemoryStream
         [Console]::OpenStandardInput().CopyTo($ms)
-        $g = $Utf8.GetString($ms.ToArray()).TrimStart([char]0xFEFF) | ConvertFrom-Json
-    } catch { exit 0 }
-    if (-not $g -or $g.agent_id) { exit 0 }
+        return ($Utf8.GetString($ms.ToArray()).TrimStart([char]0xFEFF) | ConvertFrom-Json)
+    } catch { return $null }
+}
+function Test-Ortam([string]$Sekme, [string]$Oturum, [string]$Hesap) {
+    return ($Sekme -match '^\d{4,20}$' -and $env:REPOKURULUM_GLM -ne '1' -and $env:REPOKURULUM_GLM_SEKME -ne '1' -and $Oturum -match '^[A-Za-z0-9_-]{8,80}$' -and $Hesap)
+}
+function Test-Uzak { return [bool]([string]$env:CLAUDE_CODE_BRIDGE_SESSION_ID) }
+function Test-AdayVar([string]$Hesap, [int]$Sinir) { return (@(Get-Hesaplar | Where-Object { $_.Ad -ne $Hesap -and $_.Doluluk -lt $Sinir }).Count -gt 0) }
+function Get-Iz([string]$Metin) {
+    $h = [Security.Cryptography.SHA256]::Create()
+    return ([BitConverter]::ToString($h.ComputeHash($Utf8.GetBytes($Metin))) -replace '-', '').Substring(0, 16)
+}
+$Isaret = '[[REPOKURULUM-DEVIR]]'
+
+if ($Mod -eq 'Not') {
+    $sekme = [string]$env:REPOKURULUM_GECIS
+    if ($sekme -notmatch '^\d{4,20}$') { exit 0 }
+    $g = Read-Girdi
+    $oturum = [string]$g.session_id
+    $hesap = Get-GecerliHesap
+    if (-not $g -or $g.agent_id -or $g.stop_hook_active -eq $true -or -not (Test-Ortam $sekme $oturum $hesap)) { exit 0 }
+    $ayar = Read-Ayar
+    if ($ayar.mod -eq 'kapali') { exit 0 }
+    $sinir = Get-Esik $ayar (Get-Baglam $oturum)
+    $y = (Get-Doluluk $hesap).Yuzde
+    for ($i = 0; $i -lt 5 -and $y -lt $sinir -and $y -ge ($sinir - 6); $i++) { Start-Sleep -Milliseconds 300; $y = (Get-Doluluk $hesap).Yuzde }
+    if ($y -lt $sinir -or $y -ge 98) { exit 0 }
+    $asan = Get-Asanlar $hesap $sinir
+    $kayit = Join-Path $Dizin ('istendi-' + $oturum + '-' + $hesap + '.json')
+    $eskiKayit = Read-Json $kayit
+    if ($eskiKayit -and ((Get-SimdiSn) - [long]$eskiKayit.zaman) -lt 600) { exit 0 }
+    if ($asan.Count -eq 0 -or (Test-Kayitli $eskiKayit $asan) -or (Test-Kayitli (Read-Json (Join-Path $Dizin ('soruldu-' + $oturum + '-' + $hesap + '.json'))) $asan)) { exit 0 }
+    if (-not (Test-AdayVar $hesap $sinir) -or -not (Get-ClaudeSureci)) { exit 0 }
+    Save-Kayit $kayit $asan @{ iz = (Get-Iz ([string]$g.prompt_id + '|' + [string]$g.last_assistant_message)); zaman = (Get-SimdiSn) }
+    if (-not (Test-Kayitli (Read-Json $kayit) $asan)) { exit 0 }
+    $yarim = @(Get-YarimIsler ([string]$g.transcript_path) $g.background_tasks)
+    $m = "Bu hesabin kullanim limiti %$([int]$y) doldu; birazdan baska bir hesapla ayni konusmaya devam edilecek ve onceki dusunme notlarin orada gorunmeyecek. SIMDI, hicbir arac kullanmadan, yalniz duz metin olarak kisa ve eksiksiz bir DEVIR NOTU yaz (Turkce karakterlerle, en fazla 60 satir). Ilk satir aynen $Isaret olsun, son satir [[DEVIR-SONU]] olsun. Basliklar: AMAC; KARARLAR VE NEDENLERI; BITEN; YARIM KALAN (dosya yolu ve kaldigi yer); SIRADAKI ADIMLAR; CALISAN YA DA DURAN AJAN/WORKFLOW (ad, amac, runId, args, sonucu nerede kullanilacak); DENENIP ISE YARAMAYANLAR; KULLANICININ KURALLARI. Anahtar, parola, token yazma; yalniz yerini soyle. Bilmedigini uydurma. Notun altina su cumleyi ekle: Birazdan hesap menusu acilacak; yazacagini menuden sonra yaz."
+    if ($yarim.Count) { $m += ' Diskteki kayda gore bitmemis isler: ' + ($yarim -join ' | ') + '. Arka planda calisan is varsa durdurma; menu isler bitince acilir.' }
+    if (Test-Uzak) {
+        $hl = @(Get-Hesaplar | Where-Object { $_.Ad -ne $hesap } | ForEach-Object { $_.Ad + ' (5 saatlik kalan ' + $_.Bes.Metin + ', haftalik kalan ' + $_.Hafta.Metin + ')' })
+        $m += ' Kullanici uzaktan (Remote Control) bagli; terminal menusunu goremez, menu acilmayacak. Son cumle olarak yukaridaki menu cumlesi yerine su hesaplari listele ve gecmek icin /gecis ve hesap adini yazmasini, sonra tarayicida o hesapla claude.ai/code adresini acmasini soyle: ' + ($hl -join '; ') + '.'
+    }
+    Write-Gunluk "Devir notu istendi ($hesap, %$([int]$y), esik $sinir, $oturum)"
+    [Console]::OutputEncoding = $Utf8
+    [Console]::Out.Write((ConvertTo-Json -Compress -Depth 4 ([pscustomobject]@{ hookSpecificOutput = [pscustomobject]@{ hookEventName = 'Stop'; additionalContext = $m } })))
+    exit 0
+}
+
+if ($Mod -eq 'Dur') {
+    $g = Read-Girdi
+    if (-not $g) { exit 0 }
     $olay = [string]$g.hook_event_name
+    if ($g.agent_id -and $olay -ne 'StopFailure') { exit 0 }
     $elle = $olay -eq 'UserPromptExpansion'
     $sekme = [string]$env:REPOKURULUM_GECIS
     $oturum = [string]$g.session_id
     $hesap = Get-GecerliHesap
     if ($elle -and [string]$g.command_name -ne 'gecis') { exit 0 }
-    if ($sekme -notmatch '^\d{4,20}$' -or $env:REPOKURULUM_GLM -eq '1' -or $env:REPOKURULUM_GLM_SEKME -eq '1' -or $oturum -notmatch '^[A-Za-z0-9_-]{8,80}$' -or -not $hesap) {
+    if (-not (Test-Ortam $sekme $oturum $hesap)) {
         if ($elle) { Write-Engel "Bu pencerede hesap gecisi yok. Claude'u ClaudeAc.bat, claude-hesap ya da Son Pencereler ile ac." }
         exit 0
     }
-    $ayar = Read-Ayar
-    if (-not $elle) {
-        New-Item -ItemType Directory -Force -Path $Dizin | Out-Null
-        if ($g.effort.level) { [IO.File]::WriteAllText((Join-Path $Dizin ('efor-' + $sekme + '.txt')), [string]$g.effort.level, $Utf8) }
-        Get-ChildItem -LiteralPath $Dizin -File | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-14) } | Remove-Item -Force
-        if ($ayar.mod -eq 'kapali') { exit 0 }
-        Start-Sleep -Seconds 3
-    }
-    $durum = Get-Doluluk $hesap
     New-Item -ItemType Directory -Force -Path $Dizin | Out-Null
+    $ayar = Read-Ayar
+    $tr = [string]$g.transcript_path
     if ($elle) {
         if (@(Get-Hesaplar).Count -lt 2) { Write-Engel "Giris yapilmis ikinci hesap yok. Yeni hesap eklemek icin yeni terminalde: claude-hesap <ad>"; exit 0 }
+        $hedef = ([string]$g.command_args).Trim().ToLower()
+        if ($hedef) {
+            $uygun = @(Get-Hesaplar | ForEach-Object { [string]$_.Ad })
+            if ($uygun -notcontains $hedef -or $hedef -eq $hesap) { Write-Engel ('Gecilebilecek hesaplar: ' + ((@($uygun | Where-Object { $_ -ne $hesap })) -join ', ') + '. Ornek: /gecis ' + @($uygun | Where-Object { $_ -ne $hesap })[0]); exit 0 }
+        }
         $surec = Get-ClaudeSureci
         if (-not $surec) { Write-Engel 'Claude sureci bulunamadi; gecis yapilamadi.'; exit 0 }
-        Save-Istek $g $sekme $hesap 'elle' $durum.Sifir
+        Save-Istek $g $sekme $hesap 'elle' (Get-Doluluk $hesap).Sifir $hedef
         Start-Process -FilePath ((Get-Process -Id $PID).Path) -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Mod Kapat -Deger ' + $surec) -WindowStyle Hidden
-        Write-Engel 'Hesap menusu aciliyor...'
+        if ($hedef) { Write-Engel ('Hesap degistiriliyor: ' + $hedef) } else { Write-Engel 'Hesap menusu aciliyor...' }
         exit 0
     }
+    $not = Join-Path $Dizin ('devir-' + $oturum + '.md')
+    $son = [string]$g.last_assistant_message
+    $notMu = $olay -eq 'Stop' -and $son.Contains($Isaret)
+    if ($notMu) {
+        [IO.File]::WriteAllText($not, $son.Substring($son.IndexOf($Isaret)), $Utf8)
+        Write-Gunluk "Devir notu kaydedildi ($($son.Length) karakter, $oturum)"
+    }
+    $istenen = Read-Json (Join-Path $Dizin ('istendi-' + $oturum + '-' + $hesap + '.json'))
+    if ($g.effort.level -and -not $g.agent_id) { [IO.File]::WriteAllText((Join-Path $Dizin ('efor-' + $sekme + '.txt')), [string]$g.effort.level, $Utf8) }
+    Get-ChildItem -LiteralPath $Dizin -File | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-14) } | Remove-Item -Force
+    if ($ayar.mod -eq 'kapali') { exit 0 }
+    Start-Sleep -Seconds 3
+    $sinir = Get-Esik $ayar (Get-Baglam $oturum)
+    $durum = Get-Doluluk $hesap
     $neden = 'esik'
     if ($olay -eq 'StopFailure') {
         if ([string]$g.error -ne 'rate_limit') { exit 0 }
         $neden = 'limit'
-        $metin = [string]$g.error_details + ' ' + [string]$g.last_assistant_message
-        if ($durum.Yuzde -lt 90 -and $metin -notmatch "(?i)(session|weekly|5-hour|five-hour|usage) limit") {
+        $metin = [string]$g.error_details + ' ' + $son
+        if ($g.agent_id) { if ($durum.Yuzde -lt 99) { exit 0 } }
+        elseif ($durum.Yuzde -lt 90 -and $metin -notmatch "(?i)(session|weekly|5-hour|five-hour|usage|your) limit") {
             Write-Gunluk "Limit hatasi geldi ama kayitli kullanim %$([int]$durum.Yuzde); gecici sinir olabilir, sorulmadi ($oturum)"
             exit 0
         }
     } else {
-        if ($durum.Yuzde -lt $ayar.esik) { exit 0 }
+        if ($durum.Yuzde -lt $sinir) { exit 0 }
         if (@($g.background_tasks | Where-Object { $_ }).Count -gt 0 -or @($g.session_crons | Where-Object { $_ }).Count -gt 0) { exit 0 }
+        $asan = Get-Asanlar $hesap $sinir
         $sorulan = Join-Path $Dizin ('soruldu-' + $oturum + '-' + $hesap + '.json')
-        $s = Read-Json $sorulan
-        if ($s -and [long]$s.sifir -eq $durum.Sifir) { exit 0 }
+        if ($asan.Count -eq 0 -or (Test-Kayitli (Read-Json $sorulan) $asan)) { exit 0 }
+        if (-not $notMu -and $durum.Yuzde -lt 98) {
+            if (-not (Test-Kayitli $istenen $asan) -or [string]$istenen.iz -eq (Get-Iz ([string]$g.prompt_id + '|' + $son))) { exit 0 }
+        }
     }
-    if (@(Get-Hesaplar | Where-Object { $_.Ad -ne $hesap -and $_.Doluluk -lt $ayar.esik }).Count -eq 0) { Write-Gunluk "Gecilecek uygun hesap yok ($hesap, $neden)"; exit 0 }
+    if ($neden -eq 'esik' -and (Test-Uzak)) {
+        Save-Kayit $sorulan $asan $null
+        Write-Gunluk "Uzaktan baglanti acik; menu acilmadi, /gecis <ad> bekleniyor ($oturum)"
+        exit 0
+    }
+    if (-not (Test-AdayVar $hesap $sinir)) { Write-Gunluk "Gecilecek uygun hesap yok ($hesap, $neden)"; exit 0 }
     $surec = Get-ClaudeSureci
     if (-not $surec) { exit 0 }
-    $boy = Get-Boy ([string]$g.transcript_path)
+    if ($notMu) { Start-Sleep -Seconds 5 }
+    $boy = Get-Boy $tr
     Start-Sleep -Seconds 2
-    if ($boy -le 0 -or (Get-Boy ([string]$g.transcript_path)) -ne $boy) { Write-Gunluk "Claude calismaya devam ediyor, is bitince sorulacak ($oturum)"; exit 0 }
-    if ($neden -eq 'esik') { Save-Json $sorulan ([pscustomobject]@{ sifir = $durum.Sifir }) }
+    if ($boy -le 0 -or (Get-Boy $tr) -ne $boy -or -not (Test-Bosta $tr)) { Write-Gunluk "Claude calismaya devam ediyor, is bitince sorulacak ($oturum)"; exit 0 }
+    $kilit = Join-Path $Dizin ('kilit-' + $sekme + '.txt')
+    if ((Test-Path -LiteralPath $kilit) -and (Get-Item -LiteralPath $kilit).LastWriteTime -lt (Get-Date).AddSeconds(-60)) { Remove-Item -LiteralPath $kilit -Force }
+    try { $fs = [IO.File]::Open($kilit, [IO.FileMode]::CreateNew); $fs.Dispose() } catch { exit 0 }
+    if ($neden -eq 'esik') { Save-Kayit $sorulan $asan $null }
     Save-Istek $g $sekme $hesap $neden $durum.Sifir
     Write-Gunluk "Gecis menusu aciliyor ($hesap, $neden, %$([int]$durum.Yuzde), $oturum)"
     Stop-Process -Id $surec -Force
@@ -261,8 +420,9 @@ if ($Mod -eq 'Sonra') {
             [void][RepoKurulum.Konsol]::SetConsoleMode([RepoKurulum.Konsol]::GetStdHandle(-10), 0x1F7)
         } catch { }
         $secim = $null
-        if ([string]$i.neden -ne 'elle' -and (Read-Ayar).mod -eq 'otomatik') {
-            $en = @(Get-Hesaplar | Where-Object { $_.Ad -ne [string]$i.eski -and $_.Doluluk -lt (Read-Ayar).esik } | Sort-Object Doluluk)[0]
+        if ([string]$i.secilen -and @(Get-Hesaplar | ForEach-Object { [string]$_.Ad }) -contains [string]$i.secilen) { $secim = @{ Ad = [string]$i.secilen; Devam = $false } }
+        if (-not $secim -and [string]$i.neden -ne 'elle' -and (Read-Ayar).mod -eq 'otomatik') {
+            $en = @(Get-Hesaplar | Where-Object { $_.Ad -ne [string]$i.eski -and $_.Doluluk -lt (Get-Esik (Read-Ayar) @{ Token = [long]$i.token }) } | Sort-Object Doluluk)[0]
             if ($en) { $secim = @{ Ad = [string]$en.Ad; Devam = ([string]$i.neden -eq 'limit') } }
         }
         if (-not $secim) { $secim = Show-Menu $i }
@@ -276,9 +436,21 @@ if ($Mod -eq 'Sonra') {
         $env:CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG = '1'
         if (Test-Path -LiteralPath ([string]$i.klasor) -PathType Container) { Set-Location -LiteralPath ([string]$i.klasor) }
         $arg = @()
-        if ((Get-Boy ([string]$i.transkript)) -gt 0) { $arg += @('--resume', [string]$i.oturum) } else { $secim.Devam = $false }
+        if ((Get-Boy ([string]$i.transkript)) -gt 0) { $arg += @('--resume', [string]$i.oturum) } 
         if ([string]$i.efor -match '^(low|medium|high|xhigh|max)$') { $arg += @('--effort', [string]$i.efor) }
-        if ($secim.Devam) { $arg += 'Kullanim limiti yuzunden ara verildi; konusma, amac ve proje ayni. Yarim kalan isine KALDIGIN YERDEN devam et; onay sorma. Once dosyalarin ve son adimin durumunu kontrol et, tamamlanmis adimlari tekrarlama. Duran alt ajan ya da arka plan komutu varsa yeniden baslat.' }
+        if ($i.uzak) { $arg += '--remote-control' }
+        if ([long]$i.pencere -ge 450000) { $arg += @('--autocompact', [string][Math]::Min(1000000, [long]$i.pencere)) }
+        $surdur = "Yarim kalan her workflow icin: YENIDEN YAZMA; Workflow aracini ayni scriptPath, ayni args ve resumeFromRunId ile cagir. scriptPath reddedilirse betigi Read ile oku, aynen script alanina ver, resumeFromRunId kalsin. Duran tek ajanlari agentId ile SendMessage kullanarak surdur; olmazsa yeniden baslat. Bir ajani yeniden baslatmadan once sonucunun zaten gelip gelmedigine ve dosyalarda (git status) ne degistigine bak; tamamlanmis isi tekrarlama."
+        if ($arg.Count -gt 0 -and (Get-Boy ([string]$i.transkript)) -gt 0) {
+            if ($yeni -ne [string]$i.eski) {
+                $kay = 'Konusmadaki son mesajlari esas al.'
+                if ([string]$i.devir) { $kay = 'Konusmadaki son DEVIR NOTU ve ondan SONRAKI mesajlari esas al (sonrakiler daha yenidir). Not konusmada gorunmuyorsa su dosyada: ' + ([string]$i.devir).Replace('\', '/') + '.' }
+                $arg += @('--append-system-prompt', ('HESAP GECISI KURALI: Bu konusma az once baska bir Claude hesabina gecti; konusma, amac ve proje ayni. Kullanici ozetini onaylayip devam yazana kadar ISE BASLAMA: dosya degistirme, komut, ajan ya da workflow calistirma. ' + $kay + ' Ozeti kisa ve sade Turkce ile su basliklarla yaz: NEREDE KALDIK (Amac, Biten, Yarim kalan, Duran ajan/workflow); SIMDI YAPACAGIM (numarali adimlar); EMIN OLMADIGIM (varsa). En sona sunu yaz: Dogruysa devam yaz, yanlissa duzelt. Kullanici duzeltirse ozeti yenile ve yeniden onay iste. Onaydan sonra: ' + $surdur))
+                $arg += 'Hesap degisti. Ise baslamadan once nerede kaldigimizi ve simdi ne yapacagini ozetle, onayimi bekle.'
+            } elseif ($secim.Devam) {
+                $arg += ('Kullanim limiti yuzunden ara verildi; hesap, konusma, amac ve proje ayni. Yarim kalan isine KALDIGIN YERDEN devam et; onay sorma. ' + $surdur)
+            }
+        }
         try { $Host.UI.RawUI.WindowTitle = 'Claude - ' + $yeni } catch { }
         Write-Host ''
         if ($yeni -ne [string]$i.eski) { Write-Host ('  Hesap degisti: ' + [string]$i.eski + ' -> ' + $yeni) -ForegroundColor Cyan; Write-Gunluk "Gecis: $($i.eski) -> $yeni ($($i.neden), $($i.oturum))" }
@@ -296,7 +468,8 @@ if ($Mod -eq 'Ayar') {
     }
     if ($Esik -match '^\d{2}$' -and [int]$Esik -ge 50) { $a.esik = [int]$Esik }
     Save-Json $AyarDosya $a
-    Write-Host ('  Limit dolunca hesap gecisi: ' + $a.mod + ', esik %' + $a.esik)
+    $em = '%90 (baglam 400 bin tokeni gectiyse %85)'; if ($a.esik -gt 0) { $em = '%' + $a.esik }
+    Write-Host ('  Limit dolunca hesap gecisi: ' + $a.mod + ', esik ' + $em)
     if ($a.mod -eq 'otomatik') { Write-Host "  UYARI: Anthropic'in metinleri limitte sormadan hesap degistirmeye acikca izin vermiyor; hesap kisitlanma riski sende. Geri almak: claude-hesap gecis sor" -ForegroundColor Yellow }
     exit 0
 }
